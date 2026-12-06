@@ -74,7 +74,7 @@ namespace DesertEagle
                 await wc.DownloadFileTaskAsync(update.DownloadUrl, target);
             }
             if (new FileInfo(target).Length < 4096) throw new InvalidDataException("Fichier téléchargé invalide.");
-            Log.Write($"Mise à jour vers v{update.Version} téléchargée, installation...");
+            Log.Write(L.T("log.updateDownloaded", update.Version));
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() });
         }
     }

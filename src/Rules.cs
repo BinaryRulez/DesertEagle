@@ -8,8 +8,8 @@ namespace DesertEagle
     {
         /// <summary>Identifiant stable, utilisé dans settings.ini (ne pas renommer).</summary>
         public string Id;
-        /// <summary>Libellé affiché dans le menu.</summary>
-        public string Label;
+        /// <summary>Libellé du menu : clé « rule.&lt;Id&gt; » dans Strings.cs.</summary>
+        public string Label => L.T("rule." + Id);
         /// <summary>Débuts de noms de paquets (applis Store / MSIX), ex. "Microsoft.Copilot_".</summary>
         public string[] Packages = new string[0];
         /// <summary>Noms exacts de processus (sans .exe) pour les programmes non empaquetés.</summary>
@@ -27,7 +27,6 @@ namespace DesertEagle
             new Rule
             {
                 Id = "msa",
-                Label = "Fermer la fenêtre de connexion Microsoft au démarrage",
                 OnlyAfterSignIn = true,
                 // « Terminons la configuration de votre appareil » + fenêtre de connexion au compte Microsoft
                 Packages = new[] { "Microsoft.Windows.CloudExperienceHost_", "Microsoft.AccountsControl_" },
@@ -36,7 +35,6 @@ namespace DesertEagle
             new Rule
             {
                 Id = "copilot",
-                Label = "Fermer Copilot",
                 Packages = new[]
                 {
                     "Microsoft.Copilot_",                      // appli Copilot de Windows
@@ -47,7 +45,6 @@ namespace DesertEagle
             new Rule
             {
                 Id = "xbox",
-                Label = "Fermer l'application Xbox",
                 Packages = new[] { "Microsoft.GamingApp_", "Microsoft.XboxApp_" },
             },
         };

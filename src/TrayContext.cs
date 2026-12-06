@@ -34,6 +34,15 @@ namespace DesertEagle
             if (AppInfo.IsInstalledCopy) Installer.SetAutostart(true); // pas en mode --portable
 
             BuildMenu();
+            // Le menu reste ouvert quand on bascule un interrupteur
+            menu.ItemClicked += (s, e) =>
+                keepMenuOpen = e.ClickedItem is ToolStripMenuItem mi && ruleItems.ContainsKey(mi);
+            menu.Closing += (s, e) =>
+            {
+                if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && keepMenuOpen) e.Cancel = true;
+                keepMenuOpen = false;
+            };
+
             tray.Icon = LoadTrayIcon();
             tray.Text = $"{AppInfo.Name} {AppInfo.VersionText}";
             tray.ContextMenuStrip = menu;
@@ -58,10 +67,10 @@ namespace DesertEagle
                 updateTimer.Start();
             }
 
-            Log.Write($"Démarrage v{AppInfo.VersionText}");
+            Log.Write(L.T("log.started", AppInfo.VersionText));
             if (justInstalled)
                 tray.ShowBalloonTip(5000, AppInfo.Name,
-                    $"Version {AppInfo.VersionText} installée et active. Clic droit sur l'icône pour les réglages.", ToolTipIcon.Info);
+                    L.T("balloon.installed", AppInfo.VersionText), ToolTipIcon.Info);
         }
 
         // ---------------------------------------------------------------- menu
@@ -86,44 +95,87 @@ namespace DesertEagle
 
             menu.Items.Add(new ToolStripSeparator());
 
-            var updates = new ToolStripMenuItem("Mises à jour");
+            var updates = new ToolStripMenuItem(L.T("menu.updates"));
             if (AppInfo.UpdatesConfigured)
             {
-                var check = new ToolStripMenuItem("Rechercher une mise à jour");
+                var check = new ToolStripMenuItem(L.T("menu.checkUpdate"));
                 check.Click += async (s, e) => await CheckForUpdate(manual: true);
-                autoUpdateItem = new ToolStripMenuItem("Vérifier automatiquement") { CheckOnClick = true, Checked = settings.AutoUpdateCheck };
+                autoUpdateItem = new ToolStripMenuItem(L.T("menu.autoCheck")) { CheckOnClick = true, Checked = settings.AutoUpdateCheck };
                 autoUpdateItem.CheckedChanged += (s, e) => { settings.AutoUpdateCheck = autoUpdateItem.Checked; settings.Save(); };
-                var page = new ToolStripMenuItem("Page du projet");
+                var page = new ToolStripMenuItem(L.T("menu.projectPage"));
                 page.Click += (s, e) => OpenUrl(AppInfo.RepositoryUrl);
                 updates.DropDownItems.AddRange(new ToolStripItem[] { check, autoUpdateItem, new ToolStripSeparator(), page });
             }
             else
             {
-                updates.DropDownItems.Add(new ToolStripMenuItem("Non disponibles (dépôt non configuré)") { Enabled = false });
+                updates.DropDownItems.Add(new ToolStripMenuItem(L.T("menu.updatesUnavailable")) { Enabled = false });
             }
             menu.Items.Add(updates);
+            menu.Items.Add(BuildLanguageMenu());
 
-            var openLog = new ToolStripMenuItem("Ouvrir le journal");
+            var openLog = new ToolStripMenuItem(L.T("menu.openLog"));
             openLog.Click += (s, e) => { if (File.Exists(Log.FilePath)) OpenUrl(Log.FilePath); };
             menu.Items.Add(openLog);
 
-            var uninstall = new ToolStripMenuItem("Désinstaller…");
+            var uninstall = new ToolStripMenuItem(L.T("menu.uninstall"));
             uninstall.Click += (s, e) => Uninstall();
             menu.Items.Add(uninstall);
 
             menu.Items.Add(new ToolStripSeparator());
-            var quit = new ToolStripMenuItem("Quitter");
+            var quit = new ToolStripMenuItem(L.T("menu.quit"));
             quit.Click += (s, e) => Quit(removeAutostart: true);
             menu.Items.Add(quit);
+        }
 
-            // Le menu reste ouvert quand on bascule un interrupteur
-            menu.ItemClicked += (s, e) =>
-                keepMenuOpen = e.ClickedItem is ToolStripMenuItem mi && (ruleItems.ContainsKey(mi));
-            menu.Closing += (s, e) =>
+        /// <summary>Reconstruit le menu (après un changement de langue).</summary>
+        void RebuildMenu()
+        {
+            var old = new List<ToolStripItem>();
+            foreach (ToolStripItem i in menu.Items) old.Add(i);
+            menu.Items.Clear();
+            foreach (ToolStripItem i in old) i.Dispose();
+            ruleItems.Clear();
+            BuildMenu();
+        }
+
+        ToolStripMenuItem BuildLanguageMenu()
+        {
+            var root = new ToolStripMenuItem(L.T("menu.language"));
+            var auto = new ToolStripMenuItem(L.T("menu.languageAuto", L.NativeName(L.SystemLanguage)))
             {
-                if (e.CloseReason == ToolStripDropDownCloseReason.ItemClicked && keepMenuOpen) e.Cancel = true;
-                keepMenuOpen = false;
+                Checked = string.Equals(settings.Language, "auto", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(settings.Language),
             };
+            auto.Click += (s, e) => SetLanguage("auto");
+            root.DropDownItems.Add(auto);
+            root.DropDownItems.Add(new ToolStripSeparator());
+            foreach (LanguageOption option in L.Available)
+            {
+                string code = option.Code;
+                var item = new ToolStripMenuItem(option.NativeName)
+                {
+                    Checked = string.Equals(settings.Language, code, StringComparison.OrdinalIgnoreCase),
+                };
+                item.Click += (s, e) => SetLanguage(code);
+                root.DropDownItems.Add(item);
+            }
+            return root;
+        }
+
+        void SetLanguage(string code)
+        {
+            settings.Language = code;
+            settings.Save();
+            L.Apply(code);
+            Log.Write(L.T("log.language", code));
+            // Reconstruit après la fermeture du menu en cours
+            BeginInvokeOnUi(RebuildMenu);
+        }
+
+        void BeginInvokeOnUi(Action action)
+        {
+            var t = new Timer { Interval = 1 };
+            t.Tick += (s, e) => { t.Stop(); t.Dispose(); action(); };
+            t.Start();
         }
 
         void ShowMenu()
@@ -185,7 +237,7 @@ namespace DesertEagle
                 if (update == null)
                 {
                     if (manual)
-                        MessageBox.Show($"Vous avez la dernière version ({AppInfo.VersionText}).", AppInfo.Name,
+                        MessageBox.Show(L.T("msg.upToDate", AppInfo.VersionText), AppInfo.Name,
                             MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -194,21 +246,21 @@ namespace DesertEagle
                 if (manual)
                 {
                     DialogResult answer = MessageBox.Show(
-                        $"La version {update.Version} est disponible (vous avez {AppInfo.VersionText}).\n\nL'installer maintenant ?",
+                        L.T("msg.updateAsk", update.Version, AppInfo.VersionText),
                         AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                     if (answer == DialogResult.Yes) InstallUpdate(update);
                 }
                 else
                 {
                     tray.ShowBalloonTip(10000, AppInfo.Name,
-                        $"Version {update.Version} disponible. Cliquez ici pour l'installer.", ToolTipIcon.Info);
+                        L.T("balloon.updateAvailable", update.Version), ToolTipIcon.Info);
                 }
             }
             catch (Exception ex)
             {
-                Log.Write("Recherche de mise à jour : " + ex.Message);
+                Log.Write(L.T("log.updateCheck", ex.Message));
                 if (manual)
-                    MessageBox.Show("Impossible de vérifier les mises à jour :\n" + ex.Message, AppInfo.Name,
+                    MessageBox.Show(L.T("msg.updateCheckFailed", ex.Message), AppInfo.Name,
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -225,8 +277,8 @@ namespace DesertEagle
             catch (Exception ex)
             {
                 updating = false;
-                Log.Write("Mise à jour : " + ex.Message);
-                MessageBox.Show("La mise à jour a échoué :\n" + ex.Message, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Log.Write(L.T("log.update", ex.Message));
+                MessageBox.Show(L.T("msg.updateFailed", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -235,7 +287,7 @@ namespace DesertEagle
         void Uninstall()
         {
             DialogResult answer = MessageBox.Show(
-                $"Désinstaller {AppInfo.Name} ?\n\nL'outil, ses réglages et son lancement automatique seront supprimés.",
+                L.T("msg.uninstallAsk", AppInfo.Name),
                 AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (answer != DialogResult.Yes) return;
             Shutdown();
@@ -248,7 +300,7 @@ namespace DesertEagle
             if (removeAutostart)
             {
                 Installer.SetAutostart(false);
-                Log.Write("Quitter (démarrage automatique retiré)");
+                Log.Write(L.T("log.quit"));
             }
             Shutdown();
             ExitThread();

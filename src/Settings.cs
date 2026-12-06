@@ -11,6 +11,8 @@ namespace DesertEagle
         public readonly Dictionary<string, bool> RuleEnabled = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         public int SignInWatchSeconds = 180;
         public bool AutoUpdateCheck = true;
+        /// <summary>"auto" = langue du système, sinon "en" / "fr".</summary>
+        public string Language = "auto";
 
         public static string Folder =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name);
@@ -43,9 +45,10 @@ namespace DesertEagle
                     else if (LegacyKeys.TryGetValue(key, out string id)) { if (!s.RuleEnabled.ContainsKey(id)) s.RuleEnabled[id] = b; }
                     else if (key.Equals("SignInWatchSeconds", StringComparison.OrdinalIgnoreCase) && int.TryParse(val, out int n) && n > 0) s.SignInWatchSeconds = n;
                     else if (key.Equals("AutoUpdateCheck", StringComparison.OrdinalIgnoreCase)) s.AutoUpdateCheck = b;
+                    else if (key.Equals("Language", StringComparison.OrdinalIgnoreCase)) s.Language = val;
                 }
             }
-            catch (Exception ex) { Log.Write("Lecture des réglages impossible : " + ex.Message); }
+            catch (Exception ex) { Log.Write(L.T("log.settingsRead", ex.Message)); }
             return s;
         }
 
@@ -58,9 +61,10 @@ namespace DesertEagle
                 foreach (Rule r in Rules.All) sb.Append("rule.").Append(r.Id).Append('=').Append(IsEnabled(r) ? 1 : 0).Append("\r\n");
                 sb.Append("SignInWatchSeconds=").Append(SignInWatchSeconds).Append("\r\n");
                 sb.Append("AutoUpdateCheck=").Append(AutoUpdateCheck ? 1 : 0).Append("\r\n");
+                sb.Append("Language=").Append(Language).Append("\r\n");
                 File.WriteAllText(FilePath, sb.ToString(), Encoding.UTF8);
             }
-            catch (Exception ex) { Log.Write("Enregistrement des réglages impossible : " + ex.Message); }
+            catch (Exception ex) { Log.Write(L.T("log.settingsWrite", ex.Message)); }
         }
     }
 

@@ -10,7 +10,7 @@ Each behavior can be switched on or off by right-clicking the tray icon. DesertE
 
 No administrator rights needed: everything is installed in your user profile.
 
-> The app's interface is currently in French.
+The interface is available in **English** and **French**. It follows the Windows display language by default, and you can change it from the tray menu (**Language**).
 
 ## Install
 
@@ -34,6 +34,7 @@ Right-click (or left-click) the tray icon:
 | Close Copilot | Closes Copilot and Microsoft 365 Copilot as soon as they open. |
 | Close the Xbox app | Closes the Xbox app (gaming services are left alone). |
 | Updates | Check for a new version manually or automatically (once a day). |
+| Language | Follow the system language, or force English or French. |
 | Open log | Shows everything that was closed. |
 | Uninstall… | Removes DesertEagle completely. |
 | Quit | Exits **and** removes DesertEagle from startup. To start it again: Start menu → DesertEagle. |
@@ -77,6 +78,7 @@ dotnet build src/DesertEagle.csproj -c Release -o out
 | `src/Installer.cs` | Self-install, startup registration, uninstall |
 | `src/Updater.cs` | Updates from GitHub releases |
 | `src/Settings.cs` | Settings and log |
+| `src/Strings.cs` | Interface text in each language. To add a language, add a dictionary here. |
 | `assets/make_icon.py` | Regenerates `assets/DesertEagle.ico` (`python make_icon.py DesertEagle.ico preview.png`, requires Pillow) |
 
 ### Finding the package of an app to close

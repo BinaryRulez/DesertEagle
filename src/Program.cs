@@ -20,6 +20,8 @@ namespace DesertEagle
             Func<string, bool> Has = flag => args.Any(a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
             bool silent = Has("--silent");
 
+            L.Apply(Settings.Load().Language);
+
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
@@ -29,7 +31,7 @@ namespace DesertEagle
                 {
                     Installer.Uninstall();
                     if (!silent)
-                        MessageBox.Show($"{AppInfo.Name} a été désinstallé.", AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show(L.T("msg.uninstalled", AppInfo.Name), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return 0;
                 }
 
@@ -41,9 +43,9 @@ namespace DesertEagle
             }
             catch (Exception ex)
             {
-                Log.Write("Erreur : " + ex);
+                Log.Write(L.T("log.error", ex));
                 if (!silent)
-                    MessageBox.Show(ex.Message, AppInfo.Name + " — erreur", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show(ex.Message, L.T("msg.errorTitle", AppInfo.Name), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
 

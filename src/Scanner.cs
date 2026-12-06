@@ -26,7 +26,7 @@ namespace DesertEagle
                     if (hit == null) continue;
                     string name = p.ProcessName;
                     p.Kill();
-                    Log.Write($"Fermé {name} (règle « {hit.Id} »)");
+                    Log.Write(L.T("log.closed", name, hit.Id));
                 }
                 catch { /* accès refusé, processus déjà terminé... */ }
                 finally { p.Dispose(); }

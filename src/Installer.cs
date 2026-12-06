@@ -39,7 +39,7 @@ namespace DesertEagle
 
             CreateShortcut();
             RegisterUninstallEntry();
-            Log.Write($"Installé v{AppInfo.VersionText} depuis {AppInfo.CurrentExe}");
+            Log.Write(L.T("log.installed", AppInfo.VersionText, AppInfo.CurrentExe));
 
             Process.Start(new ProcessStartInfo(AppInfo.InstalledExe, "--installed" + (silent ? " --silent" : ""))
             {
@@ -92,7 +92,7 @@ namespace DesertEagle
                         k?.DeleteValue(AppInfo.Name, false);
                 }
             }
-            catch (Exception ex) { Log.Write("Démarrage automatique : " + ex.Message); }
+            catch (Exception ex) { Log.Write(L.T("log.autostart", ex.Message)); }
         }
 
         static void StopOtherInstances()
@@ -145,10 +145,10 @@ namespace DesertEagle
                 t.InvokeMember("TargetPath", BindingFlags.SetProperty, null, link, new object[] { AppInfo.InstalledExe });
                 t.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, link, new object[] { AppInfo.InstallDir });
                 t.InvokeMember("IconLocation", BindingFlags.SetProperty, null, link, new object[] { AppInfo.InstalledExe + ",0" });
-                t.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { "Ferme Copilot, Xbox et la connexion Microsoft" });
+                t.InvokeMember("Description", BindingFlags.SetProperty, null, link, new object[] { L.T("shortcut.description") });
                 t.InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
             }
-            catch (Exception ex) { Log.Write("Raccourci : " + ex.Message); }
+            catch (Exception ex) { Log.Write(L.T("log.shortcut", ex.Message)); }
             finally
             {
                 if (link != null) Marshal.FinalReleaseComObject(link);
@@ -176,7 +176,7 @@ namespace DesertEagle
                     if (AppInfo.UpdatesConfigured) k.SetValue("URLInfoAbout", AppInfo.RepositoryUrl);
                 }
             }
-            catch (Exception ex) { Log.Write("Entrée de désinstallation : " + ex.Message); }
+            catch (Exception ex) { Log.Write(L.T("log.uninstallEntry", ex.Message)); }
         }
     }
 }
