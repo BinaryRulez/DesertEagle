@@ -1,11 +1,17 @@
-# Publie une Release à chaque tag de version :
-#   git tag v1.2.0 && git push origin v1.2.0
+# Publie une Release, au choix :
+#   - onglet Actions -> Release -> « Run workflow » -> saisir la version (ex. 1.2.0) ;
+#   - ou en poussant un tag : git tag v1.2.0 && git push origin v1.2.0
 # -> compile DesertEagle.exe (version 1.2.0) et l'attache à la Release avec install.ps1.
 name: Release
 
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version à publier (ex. 1.2.0)'
+        required: true
 
 permissions:
   contents: write
@@ -13,8 +19,20 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.ver.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Déterminer la version
+        id: ver
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'workflow_dispatch') { $v = '${{ inputs.version }}'.Trim().TrimStart('v') }
+          else { $v = '${{ github.ref_name }}'.TrimStart('v') }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Version invalide : '$v' (attendu : 1.2.3)" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "tag=v$v" >> $env:GITHUB_OUTPUT
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -23,14 +41,13 @@ jobs:
       - name: Compiler
         shell: pwsh
         run: |
-          $version = '${{ github.ref_name }}'.TrimStart('v')
           dotnet build src/DesertEagle.csproj -c Release `
-            -p:Version=$version `
+            -p:Version=${{ steps.ver.outputs.version }} `
             -p:DgRepository=${{ github.repository }} `
             -o out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          # install.ps1 publié avec la Release, avec le bon dépôt
+          # install.ps1 publié avec la Release, pointant vers ce dépôt (utile pour les forks)
           (Get-Content install.ps1 -Raw).Replace('BinaryRulez/DesertEagle', '${{ github.repository }}') |
             Set-Content out/install.ps1 -Encoding ascii -NoNewline
 
@@ -43,10 +60,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create '${{ github.ref_name }}' `
-            out/DesertEagle.exe out/install.ps1 out/SHA256SUMS.txt `
-            --title "DesertEagle ${{ github.ref_name }}" `
-            --generate-notes
+          $tag = '${{ steps.ver.outputs.tag }}'
+          $files = 'out/DesertEagle.exe', 'out/install.ps1', 'out/SHA256SUMS.txt'
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # Release déjà créée (ex. depuis l'interface GitHub) : on remplace juste les fichiers
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --target '${{ github.sha }}' --title "DesertEagle $tag" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   # Soumission automatique à winget (voir winget/README.md).
   # Inactif tant que le secret WINGET_TOKEN n'existe pas. (Ce job est ici plutôt que dans un
@@ -62,7 +85,7 @@ jobs:
         if: env.WINGET_TOKEN != ''
         shell: pwsh
         run: |
-          $tag = '${{ github.ref_name }}'
+          $tag = '${{ needs.release.outputs.tag }}'
           $version = $tag.TrimStart('v')
           $url = "https://github.com/${{ github.repository }}/releases/download/$tag/DesertEagle.exe"
           Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
