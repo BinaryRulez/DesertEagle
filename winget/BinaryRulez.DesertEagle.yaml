@@ -1,0 +1,6 @@
+# Modèle de manifeste winget (version). Voir winget/README.md.
+PackageIdentifier: BinaryRulez.DesertEagle
+PackageVersion: 1.0.0
+DefaultLocale: fr-FR
+ManifestType: version
+ManifestVersion: 1.6.0

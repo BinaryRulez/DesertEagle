@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- .NET Framework 4.8 : présent sur tous les Windows 10/11, exe de quelques dizaines de Ko -->
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <RootNamespace>DesertEagle</RootNamespace>
+    <AssemblyName>DesertEagle</AssemblyName>
+    <ApplicationIcon>..\assets\DesertEagle.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- Version : surchargée par la CI à partir du tag (ex. v1.2.0 -> 1.2.0) -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Version Condition="'$(Version)' == ''">0.0.0</Version>
+    <Product>DesertEagle</Product>
+    <Description>Ferme automatiquement Copilot, l'application Xbox et la fenêtre de connexion Microsoft.</Description>
+    <Copyright>DesertEagle contributors</Copyright>
+
+    <!-- Dépôt GitHub utilisé pour les mises à jour : renseigné par la CI (github.repository) -->
+    <DgRepository Condition="'$(DgRepository)' == ''">BinaryRulez/DesertEagle</DgRepository>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="Repository" Value="$(DgRepository)" />
+    <EmbeddedResource Include="..\assets\DesertEagle.ico" LogicalName="DesertEagle.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Permet de compiler net48 sans pack de ciblage installé (CI, Linux, etc.) -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

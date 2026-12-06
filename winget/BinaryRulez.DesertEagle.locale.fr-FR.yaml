@@ -1,0 +1,18 @@
+# Modèle de manifeste winget (description). Voir winget/README.md.
+PackageIdentifier: BinaryRulez.DesertEagle
+PackageVersion: 1.0.0
+PackageLocale: fr-FR
+Publisher: BinaryRulez
+PublisherUrl: https://github.com/BinaryRulez
+PackageName: DesertEagle
+PackageUrl: https://github.com/BinaryRulez/DesertEagle
+License: MIT
+LicenseUrl: https://github.com/BinaryRulez/DesertEagle/blob/main/LICENSE
+ShortDescription: Ferme automatiquement Copilot, l'application Xbox et la fenêtre de connexion Microsoft au démarrage.
+Tags:
+  - copilot
+  - xbox
+  - systray
+  - windows
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

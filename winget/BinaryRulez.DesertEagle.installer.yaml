@@ -1,0 +1,23 @@
+# Modèle de manifeste winget (installateur). Voir winget/README.md.
+PackageIdentifier: BinaryRulez.DesertEagle
+PackageVersion: 1.0.0
+InstallerType: exe
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+InstallerSwitches:
+  Silent: --silent
+  SilentWithProgress: --silent
+UpgradeBehavior: install
+# Nom de la clé « Applications installées » créée par DesertEagle (HKCU\...\Uninstall\DesertEagle)
+ProductCode: DesertEagle
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/BinaryRulez/DesertEagle/releases/download/v1.0.0/DesertEagle.exe
+    InstallerSha256: <SHA256 de SHA256SUMS.txt, en majuscules>
+  - Architecture: arm64
+    InstallerUrl: https://github.com/BinaryRulez/DesertEagle/releases/download/v1.0.0/DesertEagle.exe
+    InstallerSha256: <SHA256 de SHA256SUMS.txt, en majuscules>
+ManifestType: installer
+ManifestVersion: 1.6.0

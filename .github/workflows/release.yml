@@ -1,0 +1,70 @@
+# Publie une Release à chaque tag de version :
+#   git tag v1.2.0 && git push origin v1.2.0
+# -> compile DesertEagle.exe (version 1.2.0) et l'attache à la Release avec install.ps1.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Compiler
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          dotnet build src/DesertEagle.csproj -c Release `
+            -p:Version=$version `
+            -p:DgRepository=${{ github.repository }} `
+            -o out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # install.ps1 publié avec la Release, avec le bon dépôt
+          (Get-Content install.ps1 -Raw).Replace('BinaryRulez/DesertEagle', '${{ github.repository }}') |
+            Set-Content out/install.ps1 -Encoding ascii -NoNewline
+
+          Get-FileHash out/DesertEagle.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  DesertEagle.exe" } |
+            Set-Content out/SHA256SUMS.txt -Encoding ascii
+
+      - name: Publier la Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create '${{ github.ref_name }}' `
+            out/DesertEagle.exe out/install.ps1 out/SHA256SUMS.txt `
+            --title "DesertEagle ${{ github.ref_name }}" `
+            --generate-notes
+
+  # Soumission automatique à winget (voir winget/README.md).
+  # Inactif tant que le secret WINGET_TOKEN n'existe pas. (Ce job est ici plutôt que dans un
+  # workflow « release: published », car une Release créée avec GITHUB_TOKEN ne déclenche pas
+  # d'autres workflows.)
+  winget:
+    needs: release
+    runs-on: windows-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Soumettre la nouvelle version à winget
+        if: env.WINGET_TOKEN != ''
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $version = $tag.TrimStart('v')
+          $url = "https://github.com/${{ github.repository }}/releases/download/$tag/DesertEagle.exe"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          .\wingetcreate.exe update "${{ github.repository_owner }}.DesertEagle" `
+            --version $version --urls "$url|x64" "$url|arm64" --submit --token $env:WINGET_TOKEN
