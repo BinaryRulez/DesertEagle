@@ -10,7 +10,7 @@ winget uninstall BinaryRulez.DesertEagle
 
 ## Première publication (une seule fois, à la main)
 
-1. Publiez une première Release (`git tag v1.0.0 && git push origin v1.0.0`).
+1. Publiez une première Release (Actions → Release → Run workflow, version `1.0.0`).
 2. Installez l'outil officiel de Microsoft : `winget install Microsoft.WingetCreate`.
 3. Lancez l'assistant, qui lit l'exe, calcule le SHA256 et pose les questions :
 

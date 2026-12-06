@@ -89,12 +89,14 @@ Ajoutez ensuite le début du nom du paquet (jusqu'au `_` inclus, par exemple `Mi
 
 ### Publier une version
 
+Onglet **Actions** → **Release** → **Run workflow**, puis saisissez la version (par exemple `1.2.0`). Vous pouvez aussi pousser un tag :
+
 ```powershell
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
-GitHub Actions compile l'exe, l'estampille en version 1.2.0 et crée la Release avec `DesertEagle.exe`, `install.ps1` et `SHA256SUMS.txt`. Les installations existantes proposent la mise à jour dans les 24 heures. Pour une publication sur winget, voir [`winget/README.md`](winget/README.md).
+GitHub Actions compile l'exe, l'estampille en version 1.2.0 et crée la Release (avec son tag) contenant `DesertEagle.exe`, `install.ps1` et `SHA256SUMS.txt`. Les installations existantes proposent la mise à jour dans les 24 heures. Pour une publication sur winget, voir [`winget/README.md`](winget/README.md).
 
 ## Licence
 
