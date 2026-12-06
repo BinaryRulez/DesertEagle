@@ -1,6 +1,6 @@
-# Publier DesertEagle sur winget
+# Publishing DesertEagle on winget
 
-Une fois le paquet accepté dans le dépôt officiel, tout le monde peut faire :
+Once the package is accepted into the official repository, anyone can run:
 
 ```powershell
 winget install BinaryRulez.DesertEagle
@@ -8,31 +8,31 @@ winget upgrade BinaryRulez.DesertEagle
 winget uninstall BinaryRulez.DesertEagle
 ```
 
-## Première publication (une seule fois, à la main)
+## First submission (once, by hand)
 
-1. Publiez une première Release (Actions → Release → Run workflow, version `1.0.0`).
-2. Installez l'outil officiel de Microsoft : `winget install Microsoft.WingetCreate`.
-3. Lancez l'assistant, qui lit l'exe, calcule le SHA256 et pose les questions :
+1. Publish a first release (Actions → Release → Run workflow, version `1.0.0`).
+2. Install Microsoft's official tool: `winget install Microsoft.WingetCreate`.
+3. Run the wizard. It reads the executable, computes the SHA256 and asks a few questions:
 
    ```powershell
    wingetcreate new https://github.com/BinaryRulez/DesertEagle/releases/download/v1.0.0/DesertEagle.exe
    ```
 
-   Les fichiers de ce dossier servent de référence pour les réponses : type `exe`,
-   portée `user`, option silencieuse `--silent`, `ProductCode` = `DesertEagle`.
-4. Acceptez la soumission : `wingetcreate` ouvre une pull request sur
-   [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). Des contrôles
-   automatiques (dont une analyse antivirus) puis un relecteur la valident, en général en quelques jours.
+   Use the files in this folder as a reference for the answers: installer type `exe`,
+   scope `user`, silent switch `--silent`, `ProductCode` = `DesertEagle`.
+4. Accept the submission: `wingetcreate` opens a pull request on
+   [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). Automated checks
+   (including an antivirus scan) and then a reviewer validate it, usually within a few days.
 
-## Versions suivantes (automatique)
+## Later versions (automatic)
 
-Le job `winget` de `.github/workflows/release.yml` soumet chaque nouvelle Release à winget,
-**à condition** d'ajouter un secret `WINGET_TOKEN` au dépôt
-(Settings → Secrets and variables → Actions) : un jeton GitHub « classic » avec la
-portée `public_repo`. Sans ce secret, le workflow ne fait rien.
+The `winget` job in `.github/workflows/release.yml` submits every new release to winget,
+**provided** you add a `WINGET_TOKEN` secret to the repository
+(Settings → Secrets and variables → Actions): a classic GitHub token with the
+`public_repo` scope. Without this secret, the job does nothing.
 
-## Remarque
+## Note
 
-L'exe n'étant pas signé, la validation winget peut être plus lente, et SmartScreen
-continuera d'afficher un avertissement au premier lancement tant que l'exe n'a pas
-acquis de « réputation ».
+Because the executable is not code-signed, winget validation may take longer, and
+SmartScreen will keep showing a warning on first launch until the executable
+builds up reputation.

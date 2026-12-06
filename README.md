@@ -1,103 +1,105 @@
 # DesertEagle
 
-Petit utilitaire Windows qui vit dans la zone de notification et ferme automatiquement :
+A small Windows utility that lives in the system tray and automatically closes:
 
-- la fenêtre **« Terminons la configuration de votre appareil » / connexion au compte Microsoft** qui s'ouvre au démarrage de Windows ou d'une session ;
-- **Copilot** (l'appli Copilot de Windows et Microsoft 365 Copilot) ;
-- l'**application Xbox**.
+- the **"Let's finish setting up your device" / Microsoft account sign-in** window that pops up when Windows starts or a session opens;
+- **Copilot** (the Windows Copilot app and Microsoft 365 Copilot);
+- the **Xbox app**.
 
-Chaque comportement s'active ou se désactive par un clic droit sur l'icône. L'outil se relance à chaque ouverture de session, jusqu'à ce que vous choisissiez **Quitter**.
+Each behavior can be switched on or off by right-clicking the tray icon. DesertEagle starts again with every Windows session until you choose **Quit**.
 
-Aucun droit administrateur n'est nécessaire : tout s'installe dans votre profil utilisateur.
+No administrator rights needed: everything is installed in your user profile.
 
-## Installation
+> The app's interface is currently in French.
 
-**Le plus simple :** téléchargez `DesertEagle.exe` depuis la [dernière Release](https://github.com/BinaryRulez/DesertEagle/releases/latest) et double-cliquez dessus. Il s'installe tout seul, puis l'icône apparaît près de l'horloge.
+## Install
 
-> L'exe n'est pas signé : Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
+**Easiest:** download `DesertEagle.exe` from the [latest release](https://github.com/BinaryRulez/DesertEagle/releases/latest) and double-click it. It installs itself, and the icon shows up next to the clock.
 
-**En une commande** (PowerShell). La même commande sert aussi à mettre à jour :
+> The executable is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+**One command** (PowerShell). The same command also updates an existing install:
 
 ```powershell
 irm https://raw.githubusercontent.com/BinaryRulez/DesertEagle/main/install.ps1 | iex
 ```
 
-## Utilisation
+## Usage
 
-Clic droit (ou clic gauche) sur l'icône :
+Right-click (or left-click) the tray icon:
 
-| Entrée | Effet |
+| Menu entry | What it does |
 |---|---|
-| Fermer la fenêtre de connexion Microsoft au démarrage | Agit pendant les 3 minutes qui suivent l'ouverture d'une session, pour ne jamais bloquer une connexion que vous lancez vous-même plus tard. |
-| Fermer Copilot | Ferme Copilot et Microsoft 365 Copilot dès qu'ils s'ouvrent. |
-| Fermer l'application Xbox | Ferme l'appli Xbox (les services de jeu ne sont pas touchés). |
-| Mises à jour | Recherche manuelle ou automatique (une fois par jour) d'une nouvelle version. |
-| Ouvrir le journal | Liste de tout ce qui a été fermé. |
-| Désinstaller… | Supprime complètement l'outil. |
-| Quitter | Ferme l'outil **et** retire son lancement automatique. Pour le relancer : menu Démarrer → DesertEagle. |
+| Close the Microsoft sign-in window at startup | Active during the first 3 minutes after a session opens, so a sign-in you start yourself later is never blocked. |
+| Close Copilot | Closes Copilot and Microsoft 365 Copilot as soon as they open. |
+| Close the Xbox app | Closes the Xbox app (gaming services are left alone). |
+| Updates | Check for a new version manually or automatically (once a day). |
+| Open log | Shows everything that was closed. |
+| Uninstall… | Removes DesertEagle completely. |
+| Quit | Exits **and** removes DesertEagle from startup. To start it again: Start menu → DesertEagle. |
 
-Les réglages sont enregistrés dans `%APPDATA%\DesertEagle\settings.ini`. On peut y changer la durée de surveillance après connexion (`SignInWatchSeconds`, 180 par défaut).
+Settings are stored in `%APPDATA%\DesertEagle\settings.ini`. You can change how long the sign-in window is watched after logon there (`SignInWatchSeconds`, 180 by default).
 
-## Désinstallation
+## Uninstall
 
-Au choix :
+Any of these:
 
-- clic droit sur l'icône → **Désinstaller…** ;
-- Paramètres → Applications → Applications installées → DesertEagle ;
-- en PowerShell :
+- right-click the tray icon → **Uninstall…**;
+- Settings → Apps → Installed apps → DesertEagle;
+- in PowerShell:
 
   ```powershell
   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/BinaryRulez/DesertEagle/main/install.ps1))) -Uninstall
   ```
 
-## Comment ça marche
+## How it works
 
-Toutes les 1,5 seconde, l'outil parcourt les processus de votre session. Il ferme ceux dont le **paquet Microsoft Store** (ou le nom de processus) correspond à une règle active. Les règles sont définies dans [`src/Rules.cs`](src/Rules.cs). Identifier les applis par leur paquet évite de fermer par erreur un programme qui porterait le même nom, comme l'outil en ligne de commande GitHub Copilot.
+Every 1.5 seconds, DesertEagle scans the processes in your session. It closes those whose **Microsoft Store package** (or process name) matches an enabled rule. Rules are defined in [`src/Rules.cs`](src/Rules.cs). Matching apps by package avoids closing an unrelated program that happens to share a name, such as the GitHub Copilot command-line tool.
 
-L'exe s'installe lui-même : lancé hors de `%LOCALAPPDATA%\DesertEagle`, il s'y copie, crée le raccourci du menu Démarrer et l'entrée « Applications installées », puis relance la copie installée. Les mises à jour reposent sur le même mécanisme : la nouvelle version est téléchargée depuis la Release GitHub, puis lancée.
+The executable installs itself: when run from anywhere other than `%LOCALAPPDATA%\DesertEagle`, it copies itself there, creates the Start menu shortcut and the "Installed apps" entry, then starts the installed copy. Updates use the same mechanism: the new version is downloaded from the GitHub release and launched.
 
-Options de ligne de commande : `--silent` (aucune fenêtre ni notification), `--uninstall`, `--portable` (lancer sans installer, pour le développement).
+Command-line options: `--silent` (no windows or notifications), `--uninstall`, `--portable` (run without installing, for development).
 
-## Développement
+## Development
 
-Prérequis : le [SDK .NET](https://dotnet.microsoft.com/download) (8 ou plus récent). Le projet cible .NET Framework 4.8, déjà présent sur tous les Windows 10 et 11, ce qui donne un exe de quelques dizaines de Ko.
+Requires the [.NET SDK](https://dotnet.microsoft.com/download) (8 or later). The project targets .NET Framework 4.8, which ships with every Windows 10 and 11 install, so the executable is only a few dozen KB.
 
 ```powershell
 dotnet build src/DesertEagle.csproj -c Release -o out
 .\out\DesertEagle.exe --portable
 ```
 
-| Fichier | Rôle |
+| File | Purpose |
 |---|---|
-| `src/Rules.cs` | **Ce qui est fermé.** Pour ajouter une appli, c'est ici. |
-| `src/Scanner.cs` | Parcours des processus et fermeture |
-| `src/TrayContext.cs` | Icône, menu, minuteries |
-| `src/Installer.cs` | Auto-installation, démarrage automatique, désinstallation |
-| `src/Updater.cs` | Mises à jour via les Releases GitHub |
-| `src/Settings.cs` | Réglages et journal |
-| `assets/make_icon.py` | Régénère `assets/DesertEagle.ico` (`python make_icon.py DesertEagle.ico apercu.png`, nécessite Pillow) |
+| `src/Rules.cs` | **What gets closed.** Add new apps here. |
+| `src/Scanner.cs` | Process scan and termination |
+| `src/TrayContext.cs` | Tray icon, menu, timers |
+| `src/Installer.cs` | Self-install, startup registration, uninstall |
+| `src/Updater.cs` | Updates from GitHub releases |
+| `src/Settings.cs` | Settings and log |
+| `assets/make_icon.py` | Regenerates `assets/DesertEagle.ico` (`python make_icon.py DesertEagle.ico preview.png`, requires Pillow) |
 
-### Trouver le paquet d'une appli à fermer
+### Finding the package of an app to close
 
-Ouvrez l'appli, puis lancez dans PowerShell :
+Open the app, then run in PowerShell:
 
 ```powershell
 Get-Process | ? Path -like '*\WindowsApps\*' | select Name, @{n='Package';e={$_.Path.Split('\')[3]}} | sort Package -Unique
 ```
 
-Ajoutez ensuite le début du nom du paquet (jusqu'au `_` inclus, par exemple `Microsoft.Copilot_`) à une règle de `src/Rules.cs`.
+Then add the beginning of the package name (up to and including the `_`, e.g. `Microsoft.Copilot_`) to a rule in `src/Rules.cs`.
 
-### Publier une version
+### Publishing a release
 
-Onglet **Actions** → **Release** → **Run workflow**, puis saisissez la version (par exemple `1.2.0`). Vous pouvez aussi pousser un tag :
+Go to **Actions** → **Release** → **Run workflow** and enter the version (e.g. `1.2.0`). Pushing a tag works too:
 
 ```powershell
 git tag v1.2.0
 git push origin v1.2.0
 ```
 
-GitHub Actions compile l'exe, l'estampille en version 1.2.0 et crée la Release (avec son tag) contenant `DesertEagle.exe`, `install.ps1` et `SHA256SUMS.txt`. Les installations existantes proposent la mise à jour dans les 24 heures. Pour une publication sur winget, voir [`winget/README.md`](winget/README.md).
+GitHub Actions builds the executable, stamps it with version 1.2.0 and creates the release (and its tag) with `DesertEagle.exe`, `install.ps1` and `SHA256SUMS.txt`. Existing installs offer the update within 24 hours. To publish on winget, see [`winget/README.md`](winget/README.md).
 
-## Licence
+## License
 
 [MIT](LICENSE)
