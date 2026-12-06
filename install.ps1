@@ -25,7 +25,9 @@ $Exe     = Join-Path $env:LOCALAPPDATA "$AppName\$AppName.exe"
 try {
     if ($Uninstall) {
         if (-not (Test-Path $Exe)) { Write-Host "$AppName n'est pas installe."; return }
-        $p = Start-Process -FilePath $Exe -ArgumentList '--uninstall', '--silent' -PassThru -Wait
+        # -Wait attendrait aussi les processus enfants : on attend seulement l'exe lui-meme
+        $p = Start-Process -FilePath $Exe -ArgumentList '--uninstall', '--silent' -PassThru
+        $p.WaitForExit()
         if ($p.ExitCode -ne 0) { throw "La desinstallation a echoue (code $($p.ExitCode))." }
         Write-Host "$AppName a ete desinstalle." -ForegroundColor Green
         return
@@ -40,7 +42,9 @@ try {
     Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing
 
     Write-Host "Installation..."
-    $p = Start-Process -FilePath $tmp -PassThru -Wait
+    # Surtout pas -Wait : il attendrait aussi DesertEagle relance dans la zone de notification (qui ne se termine jamais)
+    $p = Start-Process -FilePath $tmp -PassThru
+    $p.WaitForExit()
     if ($p.ExitCode -ne 0) { throw "L'installation a echoue (code $($p.ExitCode)). Voir %APPDATA%\$AppName\log.txt" }
     Remove-Item $tmp -Force -ErrorAction SilentlyContinue
 
