@@ -8,7 +8,7 @@ PackageName: DesertEagle
 PackageUrl: https://github.com/BinaryRulez/DesertEagle
 License: MIT
 LicenseUrl: https://github.com/BinaryRulez/DesertEagle/blob/main/LICENSE
-ShortDescription: Ferme automatiquement Copilot, l'application Xbox et la fenêtre de connexion Microsoft au démarrage.
+ShortDescription: Automatically closes Copilot, the Xbox app and the Microsoft sign-in window at startup.
 Tags:
   - copilot
   - xbox
