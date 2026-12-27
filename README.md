@@ -33,7 +33,7 @@ Right-click (or left-click) the tray icon:
 | Close the Microsoft sign-in window at startup | Active during the first 3 minutes after a session opens, so a sign-in you start yourself later is never blocked. |
 | Close Copilot | Closes Copilot and Microsoft 365 Copilot as soon as they open. |
 | Close the Xbox app | Closes the Xbox app (gaming services are left alone). |
-| Updates | Check for a new version manually or automatically (once a day). |
+| Updates | Check for a new version manually or automatically (once a day). Click the notification to install it, or later *Install update x.y.z* in the menu. |
 | Language | Follow the system language, or force English or French. |
 | Open log | Shows everything that was closed. |
 | Uninstall… | Removes DesertEagle completely. |
