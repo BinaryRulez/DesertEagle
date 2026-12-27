@@ -62,11 +62,8 @@ namespace DesertEagle
             ["rule.copilot"] = "Close Copilot",
             ["rule.xbox"] = "Close the Xbox app",
 
-            ["menu.updates"] = "Updates",
-            ["menu.checkUpdate"] = "Check for updates",
-            ["menu.autoCheck"] = "Check automatically",
+            ["menu.autoCheck"] = "Check for updates automatically",
             ["menu.projectPage"] = "Project page",
-            ["menu.updatesUnavailable"] = "Not available (repository not configured)",
             ["menu.language"] = "Language",
             ["menu.languageAuto"] = "System default ({0})",
             ["menu.openLog"] = "Open log",
@@ -74,12 +71,7 @@ namespace DesertEagle
             ["menu.quit"] = "Quit",
 
             ["balloon.installed"] = "Version {0} installed and running. Right-click the icon for settings.",
-            ["balloon.updateAvailable"] = "Version {0} is available. Click here to install it.",
 
-            ["msg.upToDate"] = "You have the latest version ({0}).",
-            ["msg.updateAsk"] = "Version {0} is available (you have {1}).\n\nInstall it now?",
-            ["msg.updateCheckFailed"] = "Could not check for updates:\n{0}",
-            ["msg.updateFailed"] = "The update failed:\n{0}",
             ["msg.uninstallAsk"] = "Uninstall {0}?\n\nThe app, its settings and its startup entry will be removed.",
             ["msg.uninstalled"] = "{0} has been uninstalled.",
             ["msg.errorTitle"] = "{0} — error",
@@ -108,11 +100,8 @@ namespace DesertEagle
             ["rule.copilot"] = "Fermer Copilot",
             ["rule.xbox"] = "Fermer l'application Xbox",
 
-            ["menu.updates"] = "Mises à jour",
-            ["menu.checkUpdate"] = "Rechercher une mise à jour",
-            ["menu.autoCheck"] = "Vérifier automatiquement",
+            ["menu.autoCheck"] = "Rechercher les mises à jour automatiquement",
             ["menu.projectPage"] = "Page du projet",
-            ["menu.updatesUnavailable"] = "Non disponibles (dépôt non configuré)",
             ["menu.language"] = "Langue",
             ["menu.languageAuto"] = "Langue du système ({0})",
             ["menu.openLog"] = "Ouvrir le journal",
@@ -120,12 +109,7 @@ namespace DesertEagle
             ["menu.quit"] = "Quitter",
 
             ["balloon.installed"] = "Version {0} installée et active. Clic droit sur l'icône pour les réglages.",
-            ["balloon.updateAvailable"] = "Version {0} disponible. Cliquez ici pour l'installer.",
 
-            ["msg.upToDate"] = "Vous avez la dernière version ({0}).",
-            ["msg.updateAsk"] = "La version {0} est disponible (vous avez {1}).\n\nL'installer maintenant ?",
-            ["msg.updateCheckFailed"] = "Impossible de vérifier les mises à jour :\n{0}",
-            ["msg.updateFailed"] = "La mise à jour a échoué :\n{0}",
             ["msg.uninstallAsk"] = "Désinstaller {0} ?\n\nL'outil, ses réglages et son lancement automatique seront supprimés.",
             ["msg.uninstalled"] = "{0} a été désinstallé.",
             ["msg.errorTitle"] = "{0} — erreur",

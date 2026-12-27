@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using BinaryRulez;
 
 namespace DesertEagle
 {
@@ -25,13 +26,18 @@ namespace DesertEagle
         ToolStripMenuItem autoUpdateItem;
         DateTime signInWindowEnd;
         bool keepMenuOpen;
-        UpdateInfo pendingUpdate;
-        bool updating;
+        readonly UpdateMenu updates;
 
         public TrayContext(bool justInstalled)
         {
             signInWindowEnd = DateTime.Now.AddSeconds(settings.SignInWatchSeconds);
             if (AppInfo.IsInstalledCopy) Installer.SetAutostart(true); // pas en mode --portable
+
+            updates = new UpdateMenu(tray, AppInfo.Name, AppInfo.Version, FindUpdate, () => L.Current == Language.French)
+            {
+                LogError = (what, ex) => Log.Write(L.T(what == "Update" ? "log.update" : "log.updateCheck", ex.Message)),
+            };
+            updates.Started += () => Quit(removeAutostart: false); // la nouvelle version prend le relais
 
             BuildMenu();
             // Le menu reste ouvert quand on bascule un interrupteur
@@ -47,7 +53,6 @@ namespace DesertEagle
             tray.Text = $"{AppInfo.Name} {AppInfo.VersionText}";
             tray.ContextMenuStrip = menu;
             tray.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) ShowMenu(); };
-            tray.BalloonTipClicked += (s, e) => { if (pendingUpdate != null) InstallUpdate(pendingUpdate); };
             tray.Visible = true;
 
             SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -62,15 +67,14 @@ namespace DesertEagle
                 updateTimer.Tick += async (s, e) =>
                 {
                     updateTimer.Interval = (int)UpdateCheckInterval.TotalMilliseconds;
-                    if (settings.AutoUpdateCheck) await CheckForUpdate(manual: false);
+                    if (settings.AutoUpdateCheck) await updates.Search(false);
                 };
                 updateTimer.Start();
             }
 
             Log.Write(L.T("log.started", AppInfo.VersionText));
             if (justInstalled)
-                tray.ShowBalloonTip(5000, AppInfo.Name,
-                    L.T("balloon.installed", AppInfo.VersionText), ToolTipIcon.Info);
+                updates.Notify(AppInfo.Name, L.T("balloon.installed", AppInfo.VersionText));
         }
 
         // ---------------------------------------------------------------- menu
@@ -95,22 +99,17 @@ namespace DesertEagle
 
             menu.Items.Add(new ToolStripSeparator());
 
-            var updates = new ToolStripMenuItem(L.T("menu.updates"));
             if (AppInfo.UpdatesConfigured)
             {
-                var check = new ToolStripMenuItem(L.T("menu.checkUpdate"));
-                check.Click += async (s, e) => await CheckForUpdate(manual: true);
+                updates.AddTo(menu.Items);
                 autoUpdateItem = new ToolStripMenuItem(L.T("menu.autoCheck")) { CheckOnClick = true, Checked = settings.AutoUpdateCheck };
                 autoUpdateItem.CheckedChanged += (s, e) => { settings.AutoUpdateCheck = autoUpdateItem.Checked; settings.Save(); };
+                menu.Items.Add(autoUpdateItem);
                 var page = new ToolStripMenuItem(L.T("menu.projectPage"));
                 page.Click += (s, e) => OpenUrl(AppInfo.RepositoryUrl);
-                updates.DropDownItems.AddRange(new ToolStripItem[] { check, autoUpdateItem, new ToolStripSeparator(), page });
+                menu.Items.Add(page);
+                menu.Items.Add(new ToolStripSeparator());
             }
-            else
-            {
-                updates.DropDownItems.Add(new ToolStripMenuItem(L.T("menu.updatesUnavailable")) { Enabled = false });
-            }
-            menu.Items.Add(updates);
             menu.Items.Add(BuildLanguageMenu());
 
             var openLog = new ToolStripMenuItem(L.T("menu.openLog"));
@@ -228,58 +227,10 @@ namespace DesertEagle
 
         // ------------------------------------------------------------ mises à jour
 
-        async System.Threading.Tasks.Task CheckForUpdate(bool manual)
+        static AppUpdate FindUpdate()
         {
-            if (updating) return;
-            try
-            {
-                UpdateInfo update = await Updater.CheckAsync();
-                if (update == null)
-                {
-                    if (manual)
-                        MessageBox.Show(L.T("msg.upToDate", AppInfo.VersionText), AppInfo.Name,
-                            MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                pendingUpdate = update;
-                if (manual)
-                {
-                    DialogResult answer = MessageBox.Show(
-                        L.T("msg.updateAsk", update.Version, AppInfo.VersionText),
-                        AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                    if (answer == DialogResult.Yes) InstallUpdate(update);
-                }
-                else
-                {
-                    tray.ShowBalloonTip(10000, AppInfo.Name,
-                        L.T("balloon.updateAvailable", update.Version), ToolTipIcon.Info);
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Write(L.T("log.updateCheck", ex.Message));
-                if (manual)
-                    MessageBox.Show(L.T("msg.updateCheckFailed", ex.Message), AppInfo.Name,
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-        }
-
-        async void InstallUpdate(UpdateInfo update)
-        {
-            if (updating) return;
-            updating = true;
-            try
-            {
-                await Updater.DownloadAndStartAsync(update);
-                Quit(removeAutostart: false); // la nouvelle version prend le relais
-            }
-            catch (Exception ex)
-            {
-                updating = false;
-                Log.Write(L.T("log.update", ex.Message));
-                MessageBox.Show(L.T("msg.updateFailed", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            UpdateInfo update = Updater.CheckAsync().GetAwaiter().GetResult();
+            return update == null ? null : new AppUpdate(update.Version, () => Updater.DownloadAndStartAsync(update).GetAwaiter().GetResult());
         }
 
         // ------------------------------------------------------------ sortie
@@ -319,6 +270,7 @@ namespace DesertEagle
             if (disposing)
             {
                 tray.Dispose();
+                updates.Dispose();
                 menu.Dispose();
                 scanTimer.Dispose();
                 updateTimer.Dispose();
