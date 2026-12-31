@@ -220,7 +220,7 @@ namespace DesertEagle
                 }
                 if (ChangedCommand(Value(s.Key, "ImagePath"), s) || ChangedDll(Value(s.Key + @"\Parameters", "ServiceDll"), s) || ChangedAccount(Value(s.Key, "ObjectName"))) problems.Add(L.T("wu.service.changed"));
             }
-            if (problems.Count > 0) { Blocked(c, string.Join(", ", problems)); c.Restorable = repairable || problems.Count > 1; return; }
+            if (problems.Count > 0) { Blocked(c, string.Join(" · ", problems)); c.Restorable = repairable || problems.Count > 1; return; }
             if (locked == null || start < 0) { Unknown(c); return; }
             bool running;
             using (var sc = new ServiceController(s.Name)) running = sc.Status == ServiceControllerStatus.Running;

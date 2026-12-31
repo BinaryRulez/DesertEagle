@@ -37,19 +37,16 @@ function Test-Search {
     catch { Write-Host "search: $($_.Exception.Message)"; $false }
 }
 function Get-Start([string]$Name) { (Get-ItemProperty "$services\$Name").Start }
-# Draws the real window, with the whole list visible, and prints it in the job log.
+# Draws the real window in French, and prints it in the job log.
 function Show-Window([string]$Name) {
-    $type = [Reflection.Assembly]::LoadFrom($Exe).GetType('DesertEagle.WindowsUpdateWindow')
+    $app = [Reflection.Assembly]::LoadFrom($Exe)
+    $app.GetType('DesertEagle.L').GetMethod('Apply').Invoke($null, @('fr'))
+    $type = $app.GetType('DesertEagle.WindowsUpdateWindow')
     $form = [Activator]::CreateInstance($type, $true)
     $flags = [Reflection.BindingFlags]'Instance, NonPublic'
     $form.Show()
     $limit = (Get-Date).AddSeconds(90)
     do { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 } while ($type.GetField('busy', $flags).GetValue($form) -and (Get-Date) -lt $limit)
-    $list = $type.GetField('list', $flags).GetValue($form)
-    $form.MaximumSize = New-Object Drawing.Size 4000, 4000
-    $extra = $list.DisplayRectangle.Height - $list.Height
-    if ($extra -gt 0) { $list.Height += $extra; $form.Height += $extra }
-    [Windows.Forms.Application]::DoEvents()
     $bitmap = New-Object Drawing.Bitmap $form.Width, $form.Height
     $form.DrawToBitmap($bitmap, (New-Object Drawing.Rectangle 0, 0, $form.Width, $form.Height))
     $stream = New-Object IO.MemoryStream
