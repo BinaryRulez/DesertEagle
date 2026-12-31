@@ -123,9 +123,22 @@ namespace DesertEagle
             for (int attempt = 1; ; attempt++)
             {
                 try { File.Copy(from, to, true); return; }
-                catch (IOException) when (attempt < 10) { Thread.Sleep(500); }
-                catch (UnauthorizedAccessException) when (attempt < 10) { Thread.Sleep(500); }
+                catch (Exception ex) when (attempt < 10 && (ex is IOException || ex is UnauthorizedAccessException))
+                {
+                    Thread.Sleep(500);
+                    // La fenêtre Windows Update tourne en administrateur : on ne peut pas la fermer d'ici.
+                    // Windows interdit d'écraser son exe, mais permet de le renommer.
+                    if (attempt == 4) try { File.Move(to, Path.Combine(AppInfo.InstallDir, "old-" + Guid.NewGuid().ToString("N") + ReplacedSuffix)); } catch { }
+                }
             }
+        }
+
+        const string ReplacedSuffix = ".replaced";
+
+        /// <summary>Efface l'ancien exe mis de côté pendant une mise à jour, s'il ne tourne plus.</summary>
+        public static void RemoveReplacedCopy()
+        {
+            try { foreach (string f in Directory.GetFiles(AppInfo.InstallDir, "*" + ReplacedSuffix)) TryDelete(f); } catch { }
         }
 
         static void TryDelete(string path)

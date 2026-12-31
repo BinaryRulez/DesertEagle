@@ -23,7 +23,7 @@ namespace DesertEagle
         readonly Dictionary<ToolStripMenuItem, Rule> ruleItems = new Dictionary<ToolStripMenuItem, Rule>();
         readonly Timer scanTimer = new Timer { Interval = ScanIntervalMs };
         readonly Timer updateTimer = new Timer();
-        ToolStripMenuItem autoUpdateItem;
+        ToolStripMenuItem autoUpdateItem, windowsUpdateItem;
         DateTime signInWindowEnd;
         bool keepMenuOpen;
         readonly UpdateMenu updates;
@@ -31,7 +31,11 @@ namespace DesertEagle
         public TrayContext(bool justInstalled)
         {
             signInWindowEnd = DateTime.Now.AddSeconds(settings.SignInWatchSeconds);
-            if (AppInfo.IsInstalledCopy) Installer.SetAutostart(true); // pas en mode --portable
+            if (AppInfo.IsInstalledCopy) // pas en mode --portable
+            {
+                Installer.SetAutostart(true);
+                Installer.RemoveReplacedCopy();
+            }
 
             updates = new UpdateMenu(tray, AppInfo.Name, AppInfo.Version, FindUpdate, () => L.Current == Language.French)
             {
@@ -40,6 +44,7 @@ namespace DesertEagle
             updates.Started += () => Quit(removeAutostart: false); // la nouvelle version prend le relais
 
             BuildMenu();
+            menu.Opening += (s, e) => windowsUpdateItem.Text = L.T(WindowsUpdate.LooksBlocked ? "menu.wuBlocked" : "menu.wu");
             // Le menu reste ouvert quand on bascule un interrupteur
             menu.ItemClicked += (s, e) =>
                 keepMenuOpen = e.ClickedItem is ToolStripMenuItem mi && ruleItems.ContainsKey(mi);
@@ -97,6 +102,10 @@ namespace DesertEagle
                 menu.Items.Add(item);
             }
 
+            menu.Items.Add(new ToolStripSeparator());
+            windowsUpdateItem = new ToolStripMenuItem(L.T("menu.wu"));
+            windowsUpdateItem.Click += (s, e) => WindowsUpdateWindow.OpenElevated();
+            menu.Items.Add(windowsUpdateItem);
             menu.Items.Add(new ToolStripSeparator());
 
             if (AppInfo.UpdatesConfigured)
@@ -240,7 +249,7 @@ namespace DesertEagle
             DialogResult answer = MessageBox.Show(
                 L.T("msg.uninstallAsk", AppInfo.Name),
                 AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes) return;
+            if (answer != DialogResult.Yes || !WindowsUpdateWindow.OfferRestore()) return;
             Shutdown();
             Installer.Uninstall();
             ExitThread();

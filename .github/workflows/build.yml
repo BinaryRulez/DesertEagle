@@ -24,3 +24,8 @@ jobs:
         with:
           name: DesertEagle-dev
           path: out/DesertEagle.exe
+
+      - name: Bloquer puis rétablir Windows Update
+        shell: powershell
+        timeout-minutes: 25
+        run: ./tests/test-windows-update.ps1 -Exe "$pwd\out\DesertEagle.exe"
