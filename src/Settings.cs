@@ -70,13 +70,19 @@ namespace DesertEagle
 
     static class Log
     {
-        public static string FilePath => Path.Combine(Settings.Folder, "log.txt");
+        public static string FilePath { get; private set; } = Path.Combine(Settings.Folder, "log.txt");
+
+        /// <summary>Journal du compte SYSTEM (voir WindowsUpdate.cs) : un dossier où seuls les administrateurs écrivent.</summary>
+        public static readonly string SystemFilePath =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Logs", AppInfo.Name, "windows-update.log");
+
+        public static void UseSystemFile() => FilePath = SystemFilePath;
 
         public static void Write(string message)
         {
             try
             {
-                Directory.CreateDirectory(Settings.Folder);
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
                 if (File.Exists(FilePath) && new FileInfo(FilePath).Length > 256 * 1024) File.Delete(FilePath);
                 File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + message + "\r\n", Encoding.UTF8);
             }
