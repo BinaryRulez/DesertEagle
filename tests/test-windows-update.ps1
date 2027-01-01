@@ -100,8 +100,19 @@ $acl = $key.GetAccessControl()
 $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule ((New-Object Security.Principal.SecurityIdentifier 'S-1-5-18'), 'FullControl', 'ContainerInherit', 'None', 'Deny')))
 $key.SetAccessControl($acl); $key.Close()
 # 'server' is not expected: Windows still resolved this address right after the hosts entry was added.
+# As found on a real PC (1.3.0 failed there): nobody may write to the service keys any more, with no explicit denial.
+Set-ItemProperty "$services\UsoSvc" ImagePath '%systemroot%\system32\svchost.exe -k nothing -p' -Type ExpandString
+foreach ($n in 'UsoSvc', 'WaaSMedicSvc', 'DoSvc') {
+    if (-not (Test-Path "$services\$n")) { continue }
+    Set-ItemProperty "$services\$n" Start 4
+    $key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey("SYSTEM\CurrentControlSet\Services\$n", 'ReadWriteSubTree', 'ChangePermissions, ReadPermissions')
+    $acl = New-Object Security.AccessControl.RegistrySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544', 'S-1-5-32-545') { $acl.AddAccessRule((New-Object Security.AccessControl.RegistryAccessRule ((New-Object Security.Principal.SecurityIdentifier $sid), 'ReadKey', 'ContainerInherit', 'None', 'Allow'))) }
+    $key.SetAccessControl($acl); $key.Close()
+}
 $blocked = Get-Blocked (Get-State)
-$expected = @('BITS', 'firewall', 'hosts', 'pause', 'policies', 'programs', 'tasks', 'UsoSvc', 'wuauserv') + $(if ($renamed) { 'WaaSMedicSvc' }) + $(if ($fileInPlace) { 'folder' })
+$expected = @('BITS', 'firewall', 'hosts', 'pause', 'policies', 'programs', 'tasks', 'UsoSvc', 'wuauserv', 'DoSvc') + $(if ($renamed) { 'WaaSMedicSvc' }) + $(if ($fileInPlace) { 'folder' })
 foreach ($id in $expected) { Assert ($id -in $blocked) "found: $id" }
 Assert (-not (Test-Search)) 'Windows Update no longer answers'
 Show-Window 'partial'

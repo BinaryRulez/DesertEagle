@@ -14,7 +14,7 @@ namespace DesertEagle
     ///   --portable     lance l'appli sans l'installer (développement)
     ///   --windows-update          ouvre la fenêtre Windows Update
     ///   --windows-update-status   écrit l'état sur la sortie standard, rend le nombre de blocages
-    ///   --windows-update-on       rétablit Windows Update (administrateur ; 0 = fait, 10 = redémarrage nécessaire)
+    ///   --windows-update-on       rétablit Windows Update (administrateur ; 0 = fait, 10 = redémarrage nécessaire, 11 = incomplet)
     ///   --windows-update-off      bloque Windows Update (idem)
     ///   --only a,b                avec -on ou -off : ces éléments seulement (identifiants donnés par -status)
     /// </summary>
@@ -91,7 +91,7 @@ namespace DesertEagle
                     return state.Count(c => c.Health == Health.Blocked);
                 case "--windows-update-on":
                 case "--windows-update-off":
-                    return WindowsUpdate.Apply(command.EndsWith("-on"), only) ? WindowsUpdate.RebootCode : 0;
+                    return WindowsUpdate.Apply(command.EndsWith("-on"), only);
                 case "--windows-update-system":
                     return WindowsUpdate.RunSystemPart(value == "on", only);
                 default:
