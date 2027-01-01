@@ -1,26 +1,140 @@
-# Vérifie que le projet compile à chaque push / pull request.
-# L'exe obtenu est téléchargeable dans l'onglet Actions (artefact « DesertEagle-dev »).
 name: Build
+
+# Pull request: a quick build and test. What passes is kept.
+# Merge: when src/DesertEagle.csproj holds a version that has no release yet, what the pull request has built and tested is published as it is (.github/plan.sh).
 
 on:
   push:
     branches: [main]
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', LICENSE]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    runs-on: windows-latest
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      run: ${{ steps.plan.outputs.run }}
+      todo: ${{ steps.plan.outputs.todo }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/plan.sh src/DesertEagle.csproj release-windows
+
+  build:
+    name: Build and test
+    needs: plan
+    if: contains(needs.plan.outputs.todo, 'release-windows')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: 8.0.x
 
-      - name: Compiler
+      - name: Build
         run: dotnet build src/DesertEagle.csproj -c Release -p:DgRepository=${{ github.repository }} -o out
 
-      - uses: actions/upload-artifact@v4
+      - name: Install, start, update, uninstall
+        shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\DesertEagle"
+          $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\DesertEagle'
+          function Invoke-App($Path, $Arguments) {
+            $p = Start-Process $Path -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$Arguments did not finish" }
+            if ($p.ExitCode -ne 0) { throw "$Arguments failed with exit code $($p.ExitCode)" }
+          }
+          foreach ($i in 1..2) { # the second pass replaces a running copy
+            Invoke-App out/DesertEagle.exe '--silent'
+            Start-Sleep 3
+            if (@(Get-Process DesertEagle -ErrorAction SilentlyContinue).Count -ne 1) { throw 'The app is not running exactly once' }
+            $version = (Get-ItemProperty $entry).DisplayVersion
+            if ($version -ne '${{ needs.plan.outputs.version }}') { throw "Installed apps show version $version" }
+          }
+          Invoke-App "$dir\DesertEagle.exe" @('--uninstall', '--silent')
+          for ($i = 0; $i -lt 15 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
+          if (Get-Process DesertEagle -ErrorAction SilentlyContinue) { throw 'Still running' }
+          if ((Test-Path $dir) -or (Test-Path $entry)) { throw 'Something is left behind' }
+          Write-Host 'Install cycle OK'
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item out/DesertEagle.exe dist
+          # install.ps1 published with the release, pointing to this repository (useful for forks)
+          (Get-Content install.ps1 -Raw).Replace('BinaryRulez/DesertEagle', '${{ github.repository }}') | Set-Content dist/install.ps1 -Encoding ascii -NoNewline
+          "$((Get-FileHash dist/DesertEagle.exe -Algorithm SHA256).Hash.ToLower())  DesertEagle.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+
+      - uses: actions/upload-artifact@v7
         with:
-          name: DesertEagle-dev
-          path: out/DesertEagle.exe
+          name: release-windows
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [plan, build]
+    # The build is skipped when the pull request has done it.
+    if: "!cancelled() && !failure() && needs.plan.outputs.publish == 'true'"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-windows
+          path: dist
+          run-id: ${{ contains(needs.plan.outputs.todo, 'release-windows') && github.run_id || needs.plan.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          awk -v v="$VERSION" 'index($0, "## [" v "]") == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md > notes.md
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "DesertEagle v$VERSION" --notes-file notes.md
+
+  # Soumission automatique à winget (voir winget/README.md).
+  # Inactif tant que le secret WINGET_TOKEN n'existe pas. (Ce job est ici plutôt que dans un
+  # workflow « release: published », car une Release créée avec GITHUB_TOKEN ne déclenche pas
+  # d'autres workflows.)
+  winget:
+    needs: [plan, release]
+    if: "!cancelled() && needs.release.result == 'success'"
+    runs-on: windows-latest
+    env:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - name: Soumettre la nouvelle version à winget
+        if: env.WINGET_TOKEN != ''
+        shell: pwsh
+        run: |
+          $tag = 'v${{ needs.plan.outputs.version }}'
+          $version = $tag.TrimStart('v')
+          $url = "https://github.com/${{ github.repository }}/releases/download/$tag/DesertEagle.exe"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          .\wingetcreate.exe update "${{ github.repository_owner }}.DesertEagle" `
+            --version $version --urls "$url|x64" "$url|arm64" --submit --token $env:WINGET_TOKEN
