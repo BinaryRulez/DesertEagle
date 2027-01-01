@@ -126,7 +126,7 @@ namespace DesertEagle
                 catch (Exception ex) when (attempt < 10 && (ex is IOException || ex is UnauthorizedAccessException))
                 {
                     Thread.Sleep(500);
-                    // La fenêtre Windows Update tourne en administrateur : on ne peut pas la fermer d'ici.
+                    // La fenêtre Windows Update des versions 1.3 tourne en administrateur : on ne peut pas la fermer d'ici.
                     // Windows interdit d'écraser son exe, mais permet de le renommer.
                     if (attempt == 4) try { File.Move(to, Path.Combine(AppInfo.InstallDir, "old-" + Guid.NewGuid().ToString("N") + ReplacedSuffix)); } catch { }
                 }
