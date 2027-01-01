@@ -10,7 +10,7 @@ winget uninstall BinaryRulez.DesertEagle
 
 ## First submission (once, by hand)
 
-1. Publish a first release (Actions → Release → Run workflow, version `1.0.0`).
+1. Publish a first release (see the README).
 2. Install Microsoft's official tool: `winget install Microsoft.WingetCreate`.
 3. Run the wizard. It reads the executable, computes the SHA256 and asks a few questions:
 
@@ -26,7 +26,7 @@ winget uninstall BinaryRulez.DesertEagle
 
 ## Later versions (automatic)
 
-The `winget` job in `.github/workflows/release.yml` submits every new release to winget,
+The `winget` job in `.github/workflows/build.yml` submits every new release to winget,
 **provided** you add a `WINGET_TOKEN` secret to the repository
 (Settings → Secrets and variables → Actions): a classic GitHub token with the
 `public_repo` scope. Without this secret, the job does nothing.

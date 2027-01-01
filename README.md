@@ -95,14 +95,7 @@ Then add the beginning of the package name (up to and including the `_`, e.g. `M
 
 ### Publishing a release
 
-Go to **Actions** → **Release** → **Run workflow** and enter the version (e.g. `1.2.0`). Pushing a tag works too:
-
-```powershell
-git tag v1.2.0
-git push origin v1.2.0
-```
-
-GitHub Actions builds the executable, stamps it with version 1.2.0 and creates the release (and its tag) with `DesertEagle.exe`, `install.ps1` and `SHA256SUMS.txt`. Existing installs offer the update within 24 hours. To publish on winget, see [`winget/README.md`](winget/README.md).
+Change `<Version>` in `src/DesertEagle.csproj`, add its section to `CHANGELOG.md` and open a pull request. Once it is merged, GitHub Actions publishes the executable it has built and tested, with `install.ps1` and `SHA256SUMS.txt`. Existing installs offer the update within 24 hours. To publish on winget, see [`winget/README.md`](winget/README.md).
 
 ## License
 
