@@ -163,8 +163,10 @@ namespace DesertEagle
             Say(L.T(enable ? "wu.working.on" : "wu.working.off"), L.T("wu.workingDetail"), Ink);
             try
             {
-                bool reboot = await Task.Run(() => WindowsUpdate.Apply(enable, ids));
-                await ShowState(reboot);
+                int code = await Task.Run(() => WindowsUpdate.Apply(enable, ids));
+                List<Component> state = await ShowState(code == WindowsUpdate.RebootCode);
+                if (code == WindowsUpdate.IncompleteCode)
+                    Say(L.T("wu.head.incomplete"), L.T("wu.sub.incomplete", state.Count(c => (ids == null || ids.Contains(c.Id)) && (enable ? c.Restorable : c.Blockable && c.Health != Health.Blocked))), Red);
             }
             catch (Exception ex)
             {
@@ -175,7 +177,7 @@ namespace DesertEagle
             finally { SetBusy(false); }
         }
 
-        async Task ShowState(bool reboot)
+        async Task<List<Component>> ShowState(bool reboot)
         {
             List<Component> state = await Task.Run(() => WindowsUpdate.Snapshot());
             Fill(state);
@@ -193,6 +195,7 @@ namespace DesertEagle
             bool both = restoreAll.Visible && blockAll.Visible;
             restoreAll.Width = both ? half : width;
             blockAll.SetBounds(both ? pad + half + S(12) : pad, blockAll.Top, both ? half : width, blockAll.Height);
+            return state;
         }
 
         void Fill(List<Component> state)

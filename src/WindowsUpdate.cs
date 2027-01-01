@@ -218,7 +218,10 @@ namespace DesertEagle
                     repairable = FindBackup(s.Dll) != null;
                     problems.Add(L.T(repairable ? "wu.file.renamed" : "wu.file.missing", s.Dll));
                 }
-                if (ChangedCommand(Value(s.Key, "ImagePath"), s) || ChangedDll(Value(s.Key + @"\Parameters", "ServiceDll"), s) || ChangedAccount(Value(s.Key, "ObjectName"))) problems.Add(L.T("wu.service.changed"));
+                object image = Value(s.Key, "ImagePath"), dll = Value(s.Key + @"\Parameters", "ServiceDll"), account = Value(s.Key, "ObjectName");
+                if (ChangedCommand(image, s)) problems.Add(L.T("wu.service.command", image));
+                if (ChangedDll(dll, s)) problems.Add(L.T("wu.service.dll", dll ?? "-"));
+                if (ChangedAccount(account)) problems.Add(L.T("wu.service.account", account));
             }
             if (problems.Count > 0) { Blocked(c, string.Join(" · ", problems)); c.Restorable = repairable || problems.Count > 1; return; }
             if (locked == null || start < 0) { Unknown(c); return; }
@@ -342,21 +345,22 @@ namespace DesertEagle
 
         // ---------- Changements ----------
 
-        public const int RebootCode = 10;
+        /// <summary>Codes de sortie : un redémarrage finira le travail ; ou des éléments ont résisté.</summary>
+        public const int RebootCode = 10, IncompleteCode = 11;
         static bool _reboot;
 
         /// <summary>
         /// Rétablit ou bloque les éléments donnés, ou tous si <paramref name="ids"/> est null. À appeler en administrateur.
-        /// Rend vrai s'il faut redémarrer pour finir.
+        /// Rend 0, <see cref="RebootCode"/> ou <see cref="IncompleteCode"/>.
         /// </summary>
-        public static bool Apply(bool enable, string[] ids)
+        public static int Apply(bool enable, string[] ids)
         {
             Log.Write(L.T(enable ? "log.wu.restore" : "log.wu.block", ids == null ? L.T("log.wu.all") : string.Join(", ", ids)));
             long before = File.Exists(Log.SystemFilePath) ? new FileInfo(Log.SystemFilePath).Length : 0;
             int code = RunAsSystem("--windows-update-system " + (enable ? "on" : "off") + Options(ids));
             CopySystemLog(before);
-            if (code != 0 && code != RebootCode) throw new InvalidOperationException(L.T("wu.failed", code));
-            return code == RebootCode;
+            if (code != 0 && code != RebootCode && code != IncompleteCode) throw new InvalidOperationException(L.T("wu.failed", code));
+            return code;
         }
 
         /// <summary>Options communes à l'appli relancée avec d'autres droits : elle garde la langue et l'utilisateur d'origine.</summary>
@@ -386,7 +390,10 @@ namespace DesertEagle
             foreach (var p in new[] { "SeTakeOwnershipPrivilege", "SeRestorePrivilege", "SeBackupPrivilege" }) Native.EnablePrivilege(p);
             Func<string, bool> wanted = id => ids == null || ids.Contains(id, StringComparer.OrdinalIgnoreCase);
             if (enable) Enable(wanted); else Disable(wanted);
-            return _reboot ? RebootCode : 0;
+            // Relire plutôt que croire : une étape peut échouer, ou un autre programme défaire le travail aussitôt.
+            var wrong = Snapshot().Where(c => wanted(c.Id) && (enable ? c.Restorable : c.Blockable && c.Health != Health.Blocked)).ToList();
+            foreach (Component c in wrong) Log.Write(L.T("log.wu.resisted", c.Title, c.Detail));
+            return wrong.Count > 0 ? IncompleteCode : _reboot ? RebootCode : 0;
         }
 
         static void CopySystemLog(long from)
@@ -445,7 +452,17 @@ namespace DesertEagle
                 Log.Write(L.T("log.wu.hosts", n));
             });
             step("firewall", () => { foreach (var r in FirewallRules()) { Log.Write(L.T("log.wu.firewall", (string)r.Name)); r.Enabled = false; } });
-            foreach (var s in Services) step(s.Name, () => EnableService(s));
+            foreach (var s in Services) step(s.Name, () =>
+            {
+                try { EnableService(s); }
+                catch (Exception ex) when (ex is SecurityException || ex is UnauthorizedAccessException)
+                {
+                    // Droits retirés sans interdiction visible : on les reprend, puis on recommence.
+                    UnlockKey(s.Key);
+                    if (s.Dll != null && KeyExists(s.Key + @"\Parameters")) UnlockKey(s.Key + @"\Parameters");
+                    EnableService(s);
+                }
+            });
             foreach (var t in Tasks.Concat(new[] { MedicTask })) step("tasks", () => EnableTask(t, true));
             foreach (var name in new[] { "wuauserv", "UsoSvc" }) step(name, () => StartService(name));
         }
