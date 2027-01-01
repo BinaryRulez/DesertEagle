@@ -17,7 +17,7 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Version Condition="'$(Version)' == ''">0.0.0</Version>
     <Product>DesertEagle</Product>
-    <Description>Ferme Copilot, l'application Xbox et la fenêtre de connexion Microsoft, et gère Windows Update.</Description>
+    <Description>Ferme automatiquement Copilot, l'application Xbox et la fenêtre de connexion Microsoft.</Description>
     <Copyright>DesertEagle contributors</Copyright>
 
     <!-- Dépôt GitHub utilisé pour les mises à jour : renseigné par la CI (github.repository) -->
@@ -27,12 +27,6 @@
   <ItemGroup>
     <AssemblyMetadata Include="Repository" Value="$(DgRepository)" />
     <EmbeddedResource Include="..\assets\DesertEagle.ico" LogicalName="DesertEagle.ico" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- Windows Update : services, planificateur de tâches et pare-feu -->
-    <Reference Include="System.ServiceProcess" />
-    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 
   <ItemGroup>

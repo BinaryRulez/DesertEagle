@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -12,11 +11,6 @@ namespace DesertEagle
     ///   --uninstall    désinstalle complètement
     ///   --silent       aucune fenêtre ni notification (pour winget / scripts)
     ///   --portable     lance l'appli sans l'installer (développement)
-    ///   --windows-update          ouvre la fenêtre Windows Update
-    ///   --windows-update-status   écrit l'état sur la sortie standard, rend le nombre de blocages
-    ///   --windows-update-on       rétablit Windows Update (administrateur ; 0 = fait, 10 = redémarrage nécessaire, 11 = incomplet)
-    ///   --windows-update-off      bloque Windows Update (idem)
-    ///   --only a,b                avec -on ou -off : ces éléments seulement (identifiants donnés par -status)
     /// </summary>
     static class Program
     {
@@ -26,30 +20,15 @@ namespace DesertEagle
             Func<string, bool> Has = flag => args.Any(a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
             bool silent = Has("--silent");
 
-            Func<string, string> ValueOf = flag =>
-            {
-                int i = Array.FindIndex(args, a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
-                return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-            };
-
-            L.Apply(ValueOf("--lang") ?? Settings.Load().Language);
+            L.Apply(Settings.Load().Language);
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
             try
             {
-                string wu = args.FirstOrDefault(a => a.StartsWith("--windows-update", StringComparison.OrdinalIgnoreCase));
-                if (wu != null)
-                {
-                    string sid = ValueOf("--user");
-                    if (sid != null && Regex.IsMatch(sid, @"^S-1(-\d+)+$")) WindowsUpdate.UserSid = sid;
-                    return RunWindowsUpdate(wu.ToLowerInvariant(), ValueOf(wu), ValueOf("--only")?.Split(','));
-                }
-
                 if (Has("--uninstall"))
                 {
-                    if (!silent && !WindowsUpdateWindow.OfferRestore()) return 1;
                     Installer.Uninstall();
                     if (!silent)
                         MessageBox.Show(L.T("msg.uninstalled", AppInfo.Name), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -65,7 +44,7 @@ namespace DesertEagle
             catch (Exception ex)
             {
                 Log.Write(L.T("log.error", ex));
-                if (!silent && !args.Any(a => a.StartsWith("--windows-update-", StringComparison.OrdinalIgnoreCase)))
+                if (!silent)
                     MessageBox.Show(ex.Message, L.T("msg.errorTitle", AppInfo.Name), MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
@@ -76,27 +55,6 @@ namespace DesertEagle
                 Application.Run(new TrayContext(justInstalled: Has("--installed") && !silent));
             }
             return 0;
-        }
-
-        static int RunWindowsUpdate(string command, string value, string[] only)
-        {
-            switch (command)
-            {
-                case "--windows-update":
-                    Application.Run(new WindowsUpdateWindow());
-                    return 0;
-                case "--windows-update-status":
-                    var state = WindowsUpdate.Snapshot();
-                    foreach (Component c in state) Console.WriteLine($"{c.Health,-8} {c.Id,-17} {c.Detail}");
-                    return state.Count(c => c.Health == Health.Blocked);
-                case "--windows-update-on":
-                case "--windows-update-off":
-                    return WindowsUpdate.Apply(command.EndsWith("-on"), only);
-                case "--windows-update-system":
-                    return WindowsUpdate.RunSystemPart(value == "on", only);
-                default:
-                    return 1;
-            }
         }
     }
 }
