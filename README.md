@@ -62,7 +62,7 @@ Each view can be refined by type, sensitivity, publisher and state, by what need
 - **Nothing is deleted.** DesertEagle uses the same switches as Task Manager, Task Scheduler and the Services console. What you turned off stays off if you uninstall DesertEagle.
 - **Sensitive** items are Windows components: a warning comes first. **Locked** items are visible but cannot be turned off.
 - Changes apply at the next start: what is already running is not stopped.
-- The list is read only when the window opens. Two minutes after you sign in, DesertEagle only checks the items you turned off, and tells you if one came back.
+- The list is read only when the window opens. Two minutes after you sign in, DesertEagle only checks the items you turned off (here, or with another tool before your last visit), and tells you if one came back.
 - The publisher is the one written in the file. It is not proof of origin.
 - Not listed yet: drivers, Explorer extensions and other rarer startup points.
 

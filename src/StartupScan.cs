@@ -18,13 +18,15 @@ namespace DesertEagle
 
     sealed class StartupItem
     {
-        public string Id, Name, Publisher = "", Command = "", FilePath, Location = "", When = "", LockReason;
+        public string Id, Name, Description = "", Publisher = "", Command = "", FilePath, Location = "", When = "", LockReason;
         public StartupKind Kind;
         public Sensitivity Sensitivity;
         public bool Enabled = true;
         /// <summary>Se lance tout seul avec Windows ou la session (et non à la demande ou à une heure donnée).</summary>
         public bool WithWindows;
         public bool FileMissing, IsNew, CameBack;
+        /// <summary>Coupé par l'utilisateur, ici ou avec un autre outil (et non livré ainsi) : à surveiller.</summary>
+        public bool CutByUser;
         /// <summary>Type de démarrage d'un service, à retrouver quand on le remet.</summary>
         public int ServiceStart;
 
@@ -55,7 +57,7 @@ namespace DesertEagle
         static readonly string Windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
 
         readonly StartupMemory memory;
-        readonly Dictionary<string, string> publishers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, string[]> files = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
         public readonly List<StartupItem> Items = new List<StartupItem>();
         /// <summary>Ce qui n'a pas pu être lu. Vide : la liste est complète.</summary>
         public readonly List<string> Errors = new List<string>();
@@ -121,6 +123,19 @@ namespace DesertEagle
                 }
             }
 
+            // Active Setup : lancé une fois par compte à l'ouverture de session, puis à chaque nouvelle version (Edge, Chrome...)
+            const string setup = @"Software\Microsoft\Active Setup\Installed Components";
+            foreach (string scope in new[] { "machine", "machine32" })
+                using (RegistryKey all = StartupSwitch.OpenRun(scope, setup))
+                    foreach (string component in all?.GetSubKeyNames() ?? new string[0])
+                        using (RegistryKey k = all.OpenSubKey(component))
+                        {
+                            if (!(k?.GetValue("StubPath") is string stub) || stub.Trim().Length == 0 || k.GetValue("IsInstalled") is int installed && installed == 0) continue;
+                            string title = Resource(k.GetValue("LocalizedName") as string) ?? k.GetValue(null) as string;
+                            AddProgram($"activesetup:{scope}:{component}", string.IsNullOrEmpty(title) ? component : title, stub,
+                                "HKLM\\" + setup + "\\" + component + (scope == "machine32" ? " (32 bits)" : ""), true, "startup.lock.account");
+                        }
+
             const string winlogon = @"Software\Microsoft\Windows NT\CurrentVersion\Winlogon";
             using (RegistryKey k = StartupSwitch.Machine(winlogon))
                 foreach (string name in new[] { "Shell", "Userinit" })
@@ -152,7 +167,7 @@ namespace DesertEagle
             var i = new StartupItem
             {
                 Id = id, Name = name, Kind = StartupKind.Program, Command = command, Location = location, Enabled = enabled,
-                When = L.T("startup.when.logon"), WithWindows = true,
+                When = L.T("startup.when.logon"), WithWindows = true, CutByUser = !enabled,
             };
             Identify(i);
             Classify(i, lockReason);
@@ -226,14 +241,29 @@ namespace DesertEagle
                 var i = new StartupItem
                 {
                     Id = id, Name = tasks.Count > 1 ? name + " – " + taskId : name, Kind = StartupKind.Store, Publisher = publisher,
+                    Description = PackageText((string)task.Attribute("DisplayName"), package, parts[0]), // le nom affiché par le Gestionnaire des tâches
                     FilePath = exe.Length > 0 ? Path.Combine(root, exe) : null, Command = family + "!" + taskId, Location = root,
                     Enabled = state == StartupSwitch.StoreEnabled || state == StartupSwitch.StoreEnabledByPolicy,
-                    When = L.T("startup.when.logon"), WithWindows = true,
+                    When = L.T("startup.when.logon"), WithWindows = true, CutByUser = state == StartupSwitch.StoreDisabledByUser,
                 };
                 if (root.StartsWith(Windows + "\\", StringComparison.OrdinalIgnoreCase)) i.Sensitivity = Sensitivity.Sensitive;
                 if (state == StartupSwitch.StoreDisabledByPolicy || state == StartupSwitch.StoreEnabledByPolicy) Lock(i, "startup.lock.policy");
                 Items.Add(i);
             }
+        }
+
+        /// <summary>Un texte du manifeste, écrit tel quel ou rangé dans les ressources du paquet.</summary>
+        static string PackageText(string text, string package, string identity)
+        {
+            const string prefix = "ms-resource:";
+            if (text == null || !text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return text ?? "";
+            string key = text.Substring(prefix.Length);
+            if (!key.StartsWith("//"))
+            {
+                key = key.TrimStart('/');
+                key = "//" + identity + "/" + (key.Contains("/") ? key : "Resources/" + key);
+            }
+            return Resource("@{" + package + "?" + prefix + key + "}") ?? "";
         }
 
         // ------------------------------------------------- tâches planifiées
@@ -282,7 +312,7 @@ namespace DesertEagle
             var i = new StartupItem
             {
                 Id = "task:" + path, Name = name, Kind = StartupKind.Task, Command = command, Location = path, Enabled = enabled,
-                When = L.T("startup.when." + when), WithWindows = when == "boot" || when == "logon" || when == "session",
+                When = L.T("startup.when." + when), WithWindows = when == "boot" || when == "logon" || when == "session", CutByUser = !enabled,
             };
             Identify(i);
             if (path.StartsWith(@"\Microsoft\Windows\", StringComparison.OrdinalIgnoreCase) && (i.IsMicrosoft || i.FilePath == null)) i.Sensitivity = Sensitivity.Sensitive;
@@ -350,7 +380,10 @@ namespace DesertEagle
             }
             if (i.FilePath == null || !Path.IsPathRooted(i.FilePath)) return;
             i.FileMissing = IsMissing(i.FilePath);
-            if (!host && !i.FileMissing) i.Publisher = PublisherOf(i.FilePath);
+            if (host || i.FileMissing) return;
+            string[] file = Describe(i.FilePath);
+            i.Publisher = file[0];
+            i.Description = file[1];
         }
 
         static void Classify(StartupItem i, string lockReason)
@@ -365,12 +398,18 @@ namespace DesertEagle
             i.LockReason = L.T(reason);
         }
 
-        string PublisherOf(string path)
+        /// <summary>Éditeur et description écrits dans le fichier.</summary>
+        string[] Describe(string path)
         {
-            if (publishers.TryGetValue(path, out string known)) return known;
-            string company = "";
-            try { company = (FileVersionInfo.GetVersionInfo(path).CompanyName ?? "").Trim(); } catch { }
-            return publishers[path] = company;
+            if (files.TryGetValue(path, out string[] known)) return known;
+            var found = new[] { "", "" };
+            try
+            {
+                FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+                found = new[] { (info.CompanyName ?? "").Trim(), (info.FileDescription ?? "").Trim() };
+            }
+            catch { }
+            return files[path] = found;
         }
 
         static bool IsMissing(string path)
