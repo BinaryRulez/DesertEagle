@@ -14,7 +14,7 @@ namespace DesertEagle
         /// <summary>"auto" = langue du système, sinon "en" / "fr".</summary>
         public string Language = "auto";
 
-        public static string Folder =>
+        public static string Folder { get; set; } =
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name);
 
         static string FilePath => Path.Combine(Folder, "settings.ini");

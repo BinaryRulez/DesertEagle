@@ -10,6 +10,8 @@ namespace DesertEagle
     ///   (aucune)       lancé hors du dossier d'installation -> s'installe/se met à jour puis se relance
     ///   --uninstall    désinstalle complètement
     ///   --silent       aucune fenêtre ni notification (pour winget / scripts)
+    ///   --startup      fenêtre « Démarrage de Windows » (--parent et --user : ajoutés par l'icône)
+    ///   --startup-list fichier, --startup-on id, --startup-off id    la même chose sans fenêtre
     ///   --portable     lance l'appli sans l'installer (développement)
     /// </summary>
     static class Program
@@ -18,7 +20,7 @@ namespace DesertEagle
         static int Main(string[] args)
         {
             Func<string, bool> Has = flag => args.Any(a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
-            bool silent = Has("--silent");
+            bool silent = Has("--silent") || args.Any(a => a.StartsWith("--startup-", StringComparison.OrdinalIgnoreCase));
 
             L.Apply(Settings.Load().Language);
 
@@ -27,6 +29,8 @@ namespace DesertEagle
 
             try
             {
+                if (args.Any(a => a.StartsWith("--startup", StringComparison.OrdinalIgnoreCase))) return StartupWindow.Run(args);
+
                 if (Has("--uninstall"))
                 {
                     Installer.Uninstall();

@@ -6,11 +6,13 @@ A small Windows utility that lives in the system tray and automatically closes:
 - **Copilot** (the Windows Copilot app and Microsoft 365 Copilot);
 - the **Xbox app**.
 
+It also shows **everything that starts with Windows** in one list, with a switch for each item: programs, Microsoft Store apps, scheduled tasks and services.
+
 Looking for the Windows Update window of versions 1.3? It moved to [MAJ 3 Clics](https://github.com/BinaryRulez/MAJ-3-Clics) 3.5.0, which also undoes any block set by DesertEagle.
 
 Each behavior can be switched on or off by right-clicking the tray icon. DesertEagle starts again with every Windows session until you choose **Quit**.
 
-No administrator rights needed: everything is installed in your user profile.
+No administrator rights needed to install: everything is installed in your user profile.
 
 The interface is available in **English** and **French**. It follows the Windows display language by default, and you can change it from the tray menu (**Language**).
 
@@ -32,6 +34,7 @@ Right-click (or left-click) the tray icon:
 
 | Menu entry | What it does |
 |---|---|
+| Windows startup… | Opens the list of everything that starts with Windows (see below). |
 | Close the Microsoft sign-in window at startup | Active during the first 3 minutes after a session opens, so a sign-in you start yourself later is never blocked. |
 | Close Copilot | Closes Copilot and Microsoft 365 Copilot as soon as they open. |
 | Close the Xbox app | Closes the Xbox app (gaming services are left alone). |
@@ -42,6 +45,28 @@ Right-click (or left-click) the tray icon:
 | Quit | Exits **and** removes DesertEagle from startup. To start it again: Start menu → DesertEagle. |
 
 Settings are stored in `%APPDATA%\DesertEagle\settings.ini`. You can change how long the sign-in window is watched after logon there (`SignInWatchSeconds`, 180 by default).
+
+## Windows startup
+
+The window asks for administrator rights: without them, Windows hides some scheduled tasks and refuses to change what concerns all users. If you decline, it opens with a partial list.
+
+| View | What it shows |
+|---|---|
+| Essentials | What starts by itself and is not part of Windows |
+| What's new | What was added, or turned itself back on, since your last visit |
+| Turned off | What you turned off, to turn it back on |
+| Everything | The whole list |
+
+Each view can be refined by type, sensitivity, publisher and state, by what needs checking (unknown publisher, missing file) and with the search box.
+
+- **Nothing is deleted.** DesertEagle uses the same switches as Task Manager, Task Scheduler and the Services console. What you turned off stays off if you uninstall DesertEagle.
+- **Sensitive** items are Windows components: a warning comes first. **Locked** items are visible but cannot be turned off.
+- Changes apply at the next start: what is already running is not stopped.
+- The list is read only when the window opens. Two minutes after you sign in, DesertEagle only checks the items you turned off, and tells you if one came back.
+- The publisher is the one written in the file. It is not proof of origin.
+- Not listed yet: drivers, Explorer extensions and other rarer startup points.
+
+From the command line: `--startup-list file.tsv`, `--startup-off id`, `--startup-on id`.
 
 ## Uninstall
 
@@ -77,6 +102,9 @@ dotnet build src/DesertEagle.csproj -c Release -o out
 | `src/Rules.cs` | **What gets closed.** Add new apps here. |
 | `src/Scanner.cs` | Process scan and termination |
 | `src/TrayContext.cs` | Tray icon, menu, timers |
+| `src/StartupScan.cs` | Lists what starts with Windows, and what is vital (locked) |
+| `src/StartupSwitch.cs` | Turns an item on or off, remembers what was turned off |
+| `src/StartupForm.cs` | Window, views and filters |
 | `src/Installer.cs` | Self-install, startup registration, uninstall |
 | `src/Updater.cs` | Updates from GitHub releases |
 | `src/Settings.cs` | Settings and log |
