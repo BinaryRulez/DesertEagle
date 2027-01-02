@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.2.0] - 2027-01-02
+
+- Much less work in the background: only programs that have just started are examined, instead of all of them every 1.5 seconds. Copilot and the others are closed as soon as their window comes to the front.
+- An open Windows startup window no longer checks anything in a loop.
+- A left click on the icon opens the Windows startup window.
+- The window and the menus follow the light or dark mode of Windows.
+- Any text that does not fit can be read in full by pointing at it.
+- A Store app that has never been opened is shown as off, as in Task Manager.
+
 ## [2.1.0] - 2027-01-02
 
 - What you had already turned off with Task Manager or another tool is now watched too: you are told if it comes back by itself.

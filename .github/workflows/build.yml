@@ -69,6 +69,12 @@ jobs:
             $version = (Get-ItemProperty $entry).DisplayVersion
             if ($version -ne '${{ needs.plan.outputs.version }}') { throw "Installed apps show version $version" }
           }
+          # A program that a rule targets, started twice: it must be closed each time
+          Copy-Item C:\Windows\System32\PING.EXE "$env:TEMP\UserOOBEBroker.exe"
+          foreach ($i in 1..2) {
+            $p = Start-Process "$env:TEMP\UserOOBEBroker.exe" '-t 127.0.0.1' -PassThru -WindowStyle Hidden
+            if (-not $p.WaitForExit(6000)) { $p.Kill(); throw 'The targeted program was not closed' }
+          }
           Invoke-App "$dir\DesertEagle.exe" @('--uninstall', '--silent')
           for ($i = 0; $i -lt 15 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
           if (Get-Process DesertEagle -ErrorAction SilentlyContinue) { throw 'Still running' }
@@ -98,6 +104,7 @@ jobs:
           Set-ItemProperty $k.PSPath PackageRootFolder $app.FullName
           Set-ItemProperty $k.PSPath DisplayName 'DE test app'
           $state = "$model\SystemAppData\DETest_abc\Start"
+          Set-ItemProperty (New-Item $state -Force).PSPath State 2
 
           $time = Measure-Command { $list = Get-List }
           $list | Group-Object Kind, Sensitivity -NoElement | Format-Table -AutoSize | Out-String | Write-Host
@@ -139,6 +146,7 @@ jobs:
           New-Item -ItemType Directory shots | Out-Null
           # Turned off by another tool: to be adopted
           Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' 'DE test run' ([byte[]](3,0,0,0,1,1,1,1,1,1,1,1)) -Type Binary
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' AppsUseLightTheme 0 -Type DWord
           foreach ($view in 'essentiel', 'tout') {
             if ($view -eq 'tout') { Set-Content "$env:APPDATA\DesertEagle\startup.ini" "option`tfilter`t3,0,0,0,0,1,1,1,1,1,1,1" }
             $p = Start-Process out/DesertEagle.exe --startup -PassThru
@@ -175,6 +183,32 @@ jobs:
           name: release-windows
           path: dist/
           if-no-files-found: error
+
+  # Beside the build, so that it holds nothing back: what the app costs while it does nothing, against the published version
+  idle:
+    name: Idle cost
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build src/DesertEagle.csproj -c Release -o out
+      - name: Measure
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/${{ github.repository }}/releases/latest/download/DesertEagle.exe -OutFile published.exe
+          New-Item -ItemType Directory "$env:APPDATA\DesertEagle" -Force | Out-Null
+          Set-Content "$env:APPDATA\DesertEagle\settings.ini" "SignInWatchSeconds=1`nAutoUpdateCheck=0"
+          $cost = foreach ($exe in 'published.exe', 'out/DesertEagle.exe') {
+            $p = Start-Process $exe --portable -PassThru
+            Start-Sleep 5
+            $p.Refresh(); $before = $p.TotalProcessorTime.TotalMilliseconds
+            Start-Sleep 20
+            $p.Refresh(); $p.TotalProcessorTime.TotalMilliseconds - $before
+            $p.Kill(); $p.WaitForExit()
+          }
+          Write-Host "$((Get-Process).Count) processes. Processor time over 20 s: published $($cost[0]) ms, this version $($cost[1]) ms"
+          if ($cost[1] -gt 200) { throw 'Too much work while idle' }
 
   release:
     name: Publish release

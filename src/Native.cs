@@ -31,9 +31,13 @@ namespace DesertEagle
         public const int SM_CYSMICON = 50;
         public const uint IMAGE_ICON = 1;
 
-        /// <summary>Nom complet du paquet MSIX d'un processus, ou null s'il n'est pas empaqueté.</summary>
-        public static string PackageOf(int pid)
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder path, ref int length);
+
+        /// <summary>Nom d'un processus (sans .exe), et nom complet de son paquet MSIX ou null s'il n'est pas empaqueté. Null : illisible.</summary>
+        public static string NameOf(int pid, out string package)
         {
+            package = null;
             IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
             if (h == IntPtr.Zero) return null;
             try
@@ -46,7 +50,10 @@ namespace DesertEagle
                     sb = new StringBuilder((int)len);
                     rc = GetPackageFullName(h, ref len, sb);
                 }
-                return rc == 0 ? sb.ToString() : null;
+                if (rc == 0) package = sb.ToString();
+                var path = new StringBuilder(1024);
+                int size = path.Capacity;
+                return QueryFullProcessImageName(h, 0, path, ref size) ? System.IO.Path.GetFileNameWithoutExtension(path.ToString()) : null;
             }
             finally { CloseHandle(h); }
         }

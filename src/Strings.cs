@@ -143,6 +143,8 @@ namespace DesertEagle
             ["startup.partial"] = "Partial list: without administrator rights, Windows hides some tasks and refuses some changes.",
             ["startup.allow"] = "Show everything",
             ["startup.locked"] = "{0} is locked. {1}.",
+            ["startup.yes"] = "Turn off",
+            ["startup.no"] = "Cancel",
             ["startup.sensitiveTitle"] = "Windows component",
             ["startup.sensitiveAsk"] = "{0} is part of Windows.\n\nA Windows feature may stop working. You can turn it back on here at any time.\n\nTurn it off?",
             ["startup.refused"] = "Windows refuses to change {0}, even for an administrator.",
@@ -162,7 +164,7 @@ namespace DesertEagle
             ["menu.uninstall"] = "Uninstall…",
             ["menu.quit"] = "Quit",
 
-            ["balloon.installed"] = "Version {0} installed and running. Right-click the icon for settings.",
+            ["balloon.installed"] = "Version {0} installed and running. Click the icon to see what starts with Windows, right-click it for settings.",
 
             ["msg.uninstallAsk"] = "Uninstall {0}?\n\nThe app, its settings and its startup entry will be removed. What you turned off in Windows startup stays off.",
             ["msg.uninstalled"] = "{0} has been uninstalled.",
@@ -273,6 +275,8 @@ namespace DesertEagle
             ["startup.partial"] = "Liste partielle : sans les droits administrateur, Windows cache des tâches et refuse certains changements.",
             ["startup.allow"] = "Tout afficher",
             ["startup.locked"] = "{0} est verrouillé. {1}.",
+            ["startup.yes"] = "Désactiver",
+            ["startup.no"] = "Annuler",
             ["startup.sensitiveTitle"] = "Composant de Windows",
             ["startup.sensitiveAsk"] = "{0} fait partie de Windows.\n\nUne fonction de Windows pourrait ne plus marcher. Vous pourrez le remettre ici à tout moment.\n\nLe désactiver ?",
             ["startup.refused"] = "Windows refuse de modifier {0}, même pour un administrateur.",
@@ -292,7 +296,7 @@ namespace DesertEagle
             ["menu.uninstall"] = "Désinstaller…",
             ["menu.quit"] = "Quitter",
 
-            ["balloon.installed"] = "Version {0} installée et active. Clic droit sur l'icône pour les réglages.",
+            ["balloon.installed"] = "Version {0} installée et active. Clic sur l'icône : ce qui démarre avec Windows. Clic droit : réglages.",
 
             ["msg.uninstallAsk"] = "Désinstaller {0} ?\n\nL'outil, ses réglages et son lancement automatique seront supprimés. Ce que vous avez coupé au démarrage de Windows restera coupé.",
             ["msg.uninstalled"] = "{0} a été désinstallé.",

@@ -16,14 +16,13 @@ namespace DesertEagle
     /// <summary>Icône de la zone de notification, menu et boucle de surveillance.</summary>
     sealed class TrayContext : ApplicationContext
     {
-        const int ScanIntervalMs = 1500;
         static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(24);
 
         readonly Settings settings = Settings.Load();
         readonly NotifyIcon tray = new NotifyIcon();
         readonly ContextMenuStrip menu = new ContextMenuStrip();
         readonly Dictionary<ToolStripMenuItem, Rule> ruleItems = new Dictionary<ToolStripMenuItem, Rule>();
-        readonly Timer scanTimer = new Timer { Interval = ScanIntervalMs };
+        readonly Scanner scanner = new Scanner();
         readonly Timer updateTimer = new Timer();
         readonly Timer startupTimer = new Timer { Interval = 120_000 }; // une seule fois, quand la session est installée
         ToolStripMenuItem autoUpdateItem;
@@ -46,6 +45,7 @@ namespace DesertEagle
             };
             updates.Started += () => Quit(removeAutostart: false); // la nouvelle version prend le relais
 
+            Theme.Refresh();
             BuildMenu();
             // Le menu reste ouvert quand on bascule un interrupteur
             menu.ItemClicked += (s, e) =>
@@ -59,13 +59,12 @@ namespace DesertEagle
             tray.Icon = LoadTrayIcon();
             tray.Text = $"{AppInfo.Name} {AppInfo.VersionText}";
             tray.ContextMenuStrip = menu;
-            tray.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) ShowMenu(); };
+            tray.MouseUp += (s, e) => { if (e.Button == MouseButtons.Left) StartupWindow.OpenFromTray(); };
             tray.Visible = true;
 
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
-            scanTimer.Tick += (s, e) => Scan();
-            scanTimer.Start();
+            SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
             Scan();
 
             if (AppInfo.UpdatesConfigured)
@@ -95,6 +94,7 @@ namespace DesertEagle
             menu.Items.Add(new ToolStripSeparator());
 
             var startup = new ToolStripMenuItem(L.T("menu.startup"));
+            startup.Font = new Font(startup.Font, FontStyle.Bold); // ce que fait le clic gauche
             startup.Click += (s, e) => StartupWindow.OpenFromTray();
             menu.Items.Add(startup);
             menu.Items.Add(new ToolStripSeparator());
@@ -192,12 +192,6 @@ namespace DesertEagle
             t.Start();
         }
 
-        void ShowMenu()
-        {
-            MethodInfo show = typeof(NotifyIcon).GetMethod("ShowContextMenu", BindingFlags.Instance | BindingFlags.NonPublic);
-            show?.Invoke(tray, null);
-        }
-
         static Icon LoadTrayIcon()
         {
             int cx = Native.GetSystemMetrics(Native.SM_CXSMICON);
@@ -228,16 +222,18 @@ namespace DesertEagle
                 e.Reason == SessionSwitchReason.RemoteConnect)
             {
                 signInWindowEnd = DateTime.Now.AddSeconds(settings.SignInWatchSeconds);
+                Scan();
             }
+        }
+
+        void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.General) Theme.Refresh();
         }
 
         void Scan()
         {
-            bool inSignInWindow = DateTime.Now < signInWindowEnd;
-            List<Rule> active = Rules.All
-                .Where(r => settings.IsEnabled(r) && (!r.OnlyAfterSignIn || inSignInWindow))
-                .ToList();
-            Scanner.Run(active);
+            scanner.Watch(Rules.All.Where(settings.IsEnabled), signInWindowEnd);
         }
 
         /// <summary>Prévient si un élément coupé dans « Démarrage de Windows » s'est réactivé tout seul.</summary>
@@ -293,7 +289,8 @@ namespace DesertEagle
 
         void Shutdown()
         {
-            scanTimer.Stop();
+            scanner.Dispose();
+            SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
             updateTimer.Stop();
             startupTimer.Stop();
             SystemEvents.SessionSwitch -= OnSessionSwitch;
@@ -307,7 +304,6 @@ namespace DesertEagle
                 tray.Dispose();
                 updates.Dispose();
                 menu.Dispose();
-                scanTimer.Dispose();
                 updateTimer.Dispose();
                 startupTimer.Dispose();
             }

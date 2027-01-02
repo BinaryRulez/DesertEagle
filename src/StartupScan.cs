@@ -230,18 +230,19 @@ namespace DesertEagle
                 string id = $"store:{family}!{taskId}";
                 if (Items.Any(x => x.Id == id)) continue;
 
+                // Sans état enregistré, l'appli n'a jamais été ouverte : Windows ne la lance pas encore, quoi que dise son manifeste
                 int state;
                 using (RegistryKey k = StartupUser.OpenClasses(StartupSwitch.StorePath + family + "\\" + taskId))
-                    state = k?.GetValue("State") is int s ? s
-                        : string.Equals((string)task.Attribute("Enabled"), "true", StringComparison.OrdinalIgnoreCase) ? StartupSwitch.StoreEnabled : 0;
+                    state = k?.GetValue("State") is int s ? s : 0;
 
                 string exe = (string)task.Parent?.Attribute("Executable")
                     ?? (string)task.Ancestors().FirstOrDefault(e => e.Name.LocalName == "Application")?.Attribute("Executable") ?? "";
-                string name = string.IsNullOrEmpty(displayName) ? parts[0] : displayName;
+                string shownName = PackageText((string)task.Attribute("DisplayName"), package, parts[0]); // celui du Gestionnaire des tâches
+                string name = !string.IsNullOrEmpty(displayName) ? displayName : shownName.Length > 0 ? shownName : parts[0];
                 var i = new StartupItem
                 {
                     Id = id, Name = tasks.Count > 1 ? name + " – " + taskId : name, Kind = StartupKind.Store, Publisher = publisher,
-                    Description = PackageText((string)task.Attribute("DisplayName"), package, parts[0]), // le nom affiché par le Gestionnaire des tâches
+                    Description = shownName,
                     FilePath = exe.Length > 0 ? Path.Combine(root, exe) : null, Command = family + "!" + taskId, Location = root,
                     Enabled = state == StartupSwitch.StoreEnabled || state == StartupSwitch.StoreEnabledByPolicy,
                     When = L.T("startup.when.logon"), WithWindows = true, CutByUser = state == StartupSwitch.StoreDisabledByUser,

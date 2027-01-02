@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace DesertEagle
 {
@@ -65,8 +66,6 @@ namespace DesertEagle
     /// <summary>La liste de tout ce qui se lance avec Windows. Elle est lue à l'ouverture de la fenêtre, jamais avant.</summary>
     sealed class StartupForm : Form
     {
-        static readonly Color Accent = Color.FromArgb(0, 95, 184), Muted = Color.FromArgb(96, 96, 96), Warning = Color.FromArgb(157, 93, 0);
-
         readonly StartupMemory memory = StartupMemory.Load();
         readonly bool admin = StartupUser.IsAdmin;
         readonly int parent;
@@ -74,14 +73,15 @@ namespace DesertEagle
 
         readonly Dictionary<StartupFilter.View, RadioButton> views = new Dictionary<StartupFilter.View, RadioButton>();
         readonly CheckBox[] kinds = new CheckBox[4], levels = new CheckBox[3];
-        readonly CheckBox withWindows = new CheckBox { AutoSize = true }, cutAgain = new CheckBox { AutoSize = true };
-        readonly ComboBox publisher = Combo(), state = Combo(), doubt = Combo();
-        readonly TextBox search = new TextBox();
+        readonly CheckBox withWindows = new Check { AutoSize = true }, cutAgain = new Check { AutoSize = true };
+        readonly Choice publisher = new Choice(), state = new Choice(), doubt = new Choice();
+        readonly TextBox search = new TextBox { BorderStyle = BorderStyle.None, Dock = DockStyle.Fill };
         readonly Label count = new Label { AutoSize = true }, details = new Label { Dock = DockStyle.Fill, AutoEllipsis = true };
         readonly DataGridView grid = new SmoothGrid();
         readonly Button refresh = new Button { AutoSize = true }, openFolder = new Button { AutoSize = true, Enabled = false };
-        readonly ToolTip tips = new ToolTip();
-        readonly System.Windows.Forms.Timer parentTimer = new System.Windows.Forms.Timer { Interval = 700 };
+        readonly ToolTip tips = Theme.Tips();
+        Control banner;
+        Process parentProcess;
         readonly Dictionary<string, Bitmap> icons = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
 
         StartupFilter filter;
@@ -99,7 +99,7 @@ namespace DesertEagle
             using (Graphics g = CreateGraphics()) scale = g.DpiX / 96f;
             AutoScaleMode = AutoScaleMode.None;
             Font = new Font("Segoe UI", 9f);
-            BackColor = Color.White;
+            Theme.Refresh();
             Text = Title;
             try { Icon = Icon.ExtractAssociatedIcon(AppInfo.CurrentExe); } catch { }
             StartPosition = FormStartPosition.CenterScreen;
@@ -113,27 +113,55 @@ namespace DesertEagle
 
             Shown += async (s, e) => await Rescan();
             FormClosing += (s, e) => Remember();
-            if (parent != 0)
-            {
-                parentTimer.Tick += (s, e) =>
-                {
-                    if (ParentRuns()) return;
-                    abandoned = true;
-                    Close();
-                };
-                parentTimer.Start();
-            }
+            ApplyTheme();
+            HandleCreated += (s, e) => Theme.TitleBar(this);
+            SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+            if (parent != 0) Shown += (s, e) => FollowParent();
+        }
+
+        void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.General && !IsDisposed && Theme.Refresh()) ApplyTheme();
+        }
+
+        void ApplyTheme()
+        {
+            Theme.Apply(this);
+            if (IsHandleCreated) Theme.TitleBar(this);
+            if (banner != null) banner.BackColor = Theme.Banner;
+            details.ForeColor = Theme.Muted;
+            grid.BackgroundColor = Theme.Surface;
+            grid.GridColor = Theme.Line;
+            grid.DefaultCellStyle.BackColor = Theme.Surface;
+            grid.DefaultCellStyle.ForeColor = grid.DefaultCellStyle.SelectionForeColor = Theme.Text;
+            grid.DefaultCellStyle.SelectionBackColor = Theme.Selection;
+            DataGridViewCellStyle header = grid.ColumnHeadersDefaultCellStyle;
+            header.BackColor = header.SelectionBackColor = Theme.Back;
+            header.ForeColor = header.SelectionForeColor = Theme.Muted;
+            Theme.ScrollBars(grid);
+            ColorViews();
         }
 
         int S(int pixels) => (int)Math.Round(pixels * scale);
 
-        static ComboBox Combo() => new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.System };
-
-        bool ParentRuns()
+        /// <summary>Windows prévient de la fin de l'icône de notification : rien à surveiller d'ici là.</summary>
+        void FollowParent()
         {
-            try { using (Process p = Process.GetProcessById(parent)) return p.ProcessName.StartsWith(AppInfo.Name, StringComparison.OrdinalIgnoreCase); }
-            catch (ArgumentException) { return false; }
-            catch { return true; }
+            try
+            {
+                parentProcess = Process.GetProcessById(parent);
+                parentProcess.SynchronizingObject = this;
+                parentProcess.Exited += (s, e) => Abandon();
+                parentProcess.EnableRaisingEvents = true;
+            }
+            catch (ArgumentException) { Abandon(); } // déjà arrêtée
+            catch (Exception ex) { Log.Write(L.T("log.error", ex.Message)); }
+        }
+
+        void Abandon()
+        {
+            abandoned = true;
+            Close();
         }
 
         // ------------------------------------------------- mise en page
@@ -155,8 +183,6 @@ namespace DesertEagle
                     Appearance = Appearance.Button, FlatStyle = FlatStyle.Flat, AutoSize = true, AutoCheck = false, Font = new Font(Font.FontFamily, 10f),
                     Padding = new Padding(S(10), S(3), S(10), S(3)), Margin = new Padding(0, 0, S(8), S(8)), Text = L.T("startup.view." + view),
                 };
-                b.FlatAppearance.BorderColor = Color.FromArgb(200, 200, 200);
-                b.FlatAppearance.CheckedBackColor = Accent;
                 b.Click += (s, e) => { filter = StartupFilter.For(view); search.Clear(); ShowFilter(); };
                 tips.SetToolTip(b, L.T("startup.viewTip." + view));
                 views[view] = b;
@@ -167,17 +193,21 @@ namespace DesertEagle
             searchRow.WrapContents = false;
             searchRow.Dock = DockStyle.None;
             searchRow.Controls.Add(Caption("startup.search"));
-            search.Width = S(210);
             search.AccessibleName = L.T("startup.search");
             search.TextChanged += (s, e) => Apply();
-            searchRow.Controls.Add(search);
+            var field = new Field { Width = S(210), Height = search.PreferredHeight + S(10), Padding = new Padding(1), Margin = Padding.Empty };
+            var inside = new Panel { Dock = DockStyle.Fill, Padding = new Padding(S(5), S(4), S(5), 0) };
+            inside.Controls.Add(search);
+            search.BackColorChanged += (s, e) => inside.BackColor = search.BackColor;
+            field.Controls.Add(inside);
+            searchRow.Controls.Add(field);
             top.Controls.Add(searchRow, 1, 0);
 
             // Filtres
             FlowLayoutPanel kindRow = Row();
             kindRow.Controls.Add(Caption("startup.show"));
             for (int i = 0; i < kinds.Length; i++) kindRow.Controls.Add(kinds[i] = FilterBox("startup.kind." + (StartupKind)i));
-            kindRow.Controls.Add(new Label { AutoSize = false, Width = S(1), Height = S(18), BackColor = Color.FromArgb(210, 210, 210), Margin = new Padding(S(4), S(5), S(14), 0) });
+            kindRow.Controls.Add(new Field { Width = S(1), Height = S(18), Margin = new Padding(S(4), S(5), S(14), 0) });
             for (int i = 0; i < levels.Length; i++)
             {
                 kindRow.Controls.Add(levels[i] = FilterBox("startup.level." + (Sensitivity)i));
@@ -192,14 +222,12 @@ namespace DesertEagle
             AddChoice(choiceRow, publisher, "startup.publisher", "startup.any", "startup.publisher.microsoft", "startup.publisher.others");
             AddChoice(choiceRow, state, "startup.state", "startup.any", "startup.state.on", "startup.state.off");
             AddChoice(choiceRow, doubt, "startup.check", "startup.check.none", "startup.check.publisher", "startup.check.missing");
-            count.ForeColor = Muted;
             count.Font = new Font(Font, FontStyle.Bold);
             count.Margin = new Padding(0, S(6), 0, S(6));
 
             BuildGrid();
 
             // Bas de page
-            details.ForeColor = Muted;
             details.Padding = new Padding(0, S(6), 0, 0);
             details.UseMnemonic = false;
             FlowLayoutPanel bottom = Row();
@@ -233,19 +261,19 @@ namespace DesertEagle
 
         static FlowLayoutPanel Row() => new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Margin = Padding.Empty };
 
-        Label Caption(string key) => new Label { AutoSize = true, Text = L.T(key), ForeColor = Muted, Margin = new Padding(0, S(6), S(6), 0) };
+        Label Caption(string key) => new Label { AutoSize = true, Text = L.T(key), Tag = "muted", Margin = new Padding(0, S(6), S(6), 0) };
 
         CheckBox FilterBox(string key)
         {
-            var box = new CheckBox { AutoSize = true, Text = L.T(key), Margin = new Padding(0, S(5), S(14), 0) };
+            var box = new Check { AutoSize = true, Text = L.T(key), Margin = new Padding(0, S(5), S(14), 0) };
             box.CheckedChanged += (s, e) => ReadFilter();
             return box;
         }
 
-        void AddChoice(FlowLayoutPanel row, ComboBox box, string caption, params string[] choices)
+        void AddChoice(FlowLayoutPanel row, Choice box, string caption, params string[] choices)
         {
-            box.Items.AddRange(choices.Select(c => (object)L.T(c)).ToArray());
-            box.Width = S(30) + choices.Max(c => TextRenderer.MeasureText(L.T(c), Font).Width);
+            box.Font = Font;
+            box.Fill(choices.Select(c => L.T(c)).ToArray());
             box.Margin = new Padding(0, S(3), S(16), 0);
             box.AccessibleName = L.T(caption);
             box.SelectedIndexChanged += (s, e) => ReadFilter();
@@ -256,11 +284,11 @@ namespace DesertEagle
         Control PartialListBanner()
         {
             FlowLayoutPanel banner = Row();
-            banner.BackColor = Color.FromArgb(255, 244, 206);
+            this.banner = banner;
             banner.Margin = new Padding(0, 0, 0, S(10));
             banner.Padding = new Padding(S(8), S(4), S(8), S(6));
             banner.Controls.Add(new Label { AutoSize = true, Text = L.T("startup.partial"), Margin = new Padding(0, S(7), S(10), 0) });
-            var b = new Button { AutoSize = true, Text = L.T("startup.allow"), BackColor = SystemColors.Control };
+            var b = new Button { AutoSize = true, Text = L.T("startup.allow") };
             b.Click += (s, e) => { if (StartupWindow.Start(parent, true)) { Remember(); abandoned = true; Close(); } };
             banner.Controls.Add(b);
             return banner;
@@ -278,18 +306,14 @@ namespace DesertEagle
             grid.RowHeadersVisible = false;
             grid.MultiSelect = false;
             grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            grid.BackgroundColor = Color.White;
-            grid.BorderStyle = BorderStyle.FixedSingle;
+            grid.BorderStyle = BorderStyle.None;
             grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            grid.GridColor = Color.FromArgb(235, 235, 235);
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             grid.ColumnHeadersHeight = S(30);
-            grid.ColumnHeadersDefaultCellStyle.BackColor = grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(245, 245, 245);
             grid.RowTemplate.Height = S(30);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(221, 235, 250);
-            grid.DefaultCellStyle.SelectionForeColor = Color.Black;
+            grid.ShowCellToolTips = false; // remplacées par les bulles de l'appli
             grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 
             int[] weights = { 0, 34, 13, 20, 21, 12, 15 };
@@ -304,10 +328,8 @@ namespace DesertEagle
             }
 
             grid.CellValueNeeded += (s, e) => { if (e.RowIndex < shown.Count) e.Value = CellText(shown[e.RowIndex], e.ColumnIndex); };
-            grid.CellToolTipTextNeeded += (s, e) =>
-            {
-                if (e.RowIndex >= 0 && e.RowIndex < shown.Count && e.ColumnIndex == 0) e.ToolTipText = shown[e.RowIndex].LockReason ?? "";
-            };
+            grid.CellMouseEnter += (s, e) => tips.SetToolTip(grid, TipFor(e.RowIndex, e.ColumnIndex));
+            grid.CellMouseLeave += (s, e) => tips.SetToolTip(grid, null);
             grid.CellPainting += PaintCell;
             grid.CellClick += (s, e) => { if (e.ColumnIndex == 0 && e.RowIndex >= 0) Toggle(e.RowIndex); };
             grid.KeyDown += (s, e) =>
@@ -323,6 +345,17 @@ namespace DesertEagle
                 Apply();
             };
             grid.SelectionChanged += (s, e) => ShowDetails();
+        }
+
+        /// <summary>La raison d'un verrou, ou le texte entier d'une case trop étroite pour lui.</summary>
+        string TipFor(int row, int column)
+        {
+            if (row >= shown.Count || column < 0) return null;
+            if (row >= 0 && column == 0) return shown[row].LockReason;
+            DataGridViewColumn c = grid.Columns[column];
+            string text = row < 0 ? c.HeaderText : CellText(shown[row], column);
+            int room = c.Width - c.DefaultCellStyle.Padding.Left - S(row < 0 ? 24 : 6);
+            return TextRenderer.MeasureText(text, grid.Font).Width > room ? text : null;
         }
 
         string CellText(StartupItem i, int column)
@@ -348,11 +381,12 @@ namespace DesertEagle
                 e.PaintBackground(e.CellBounds, true);
                 int w = S(34), h = S(18);
                 var r = new Rectangle(e.CellBounds.X + (e.CellBounds.Width - w) / 2, e.CellBounds.Y + (e.CellBounds.Height - h) / 2, w, h);
-                Color color = i.Sensitivity == Sensitivity.Locked ? Color.FromArgb(190, 190, 190) : i.Enabled ? Accent : Color.FromArgb(120, 120, 120);
+                Color color = busy || i.Sensitivity == Sensitivity.Locked ? Theme.Locked : i.Enabled ? Theme.Accent : Theme.Off;
                 SmoothingMode before = e.Graphics.SmoothingMode;
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 using (var path = new GraphicsPath())
                 using (var brush = new SolidBrush(color))
+                using (var on = new SolidBrush(Theme.OnAccent))
                 using (var pen = new Pen(color, Math.Max(1f, scale)))
                 {
                     path.AddArc(r.X, r.Y, h, h, 90, 180);
@@ -361,14 +395,14 @@ namespace DesertEagle
                     if (i.Enabled) e.Graphics.FillPath(brush, path);
                     e.Graphics.DrawPath(pen, path);
                     int knob = h - S(8);
-                    e.Graphics.FillEllipse(i.Enabled ? Brushes.White : brush, i.Enabled ? r.Right - knob - S(4) : r.X + S(4), r.Y + S(4), knob, knob);
+                    e.Graphics.FillEllipse(i.Enabled ? on : brush, i.Enabled ? r.Right - knob - S(4) : r.X + S(4), r.Y + S(4), knob, knob);
                 }
                 e.Graphics.SmoothingMode = before;
                 e.Handled = true;
                 return;
             }
-            if (e.ColumnIndex == 6) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = i.CameBack || i.FileMissing && !i.IsNew ? Warning : Accent;
-            else if (!i.Enabled) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Muted;
+            if (e.ColumnIndex == 6) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = i.CameBack || i.FileMissing && !i.IsNew ? Theme.Warning : Theme.Accent;
+            else if (!i.Enabled || busy) e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Theme.Muted;
             e.Paint(e.CellBounds, DataGridViewPaintParts.All);
             if (e.ColumnIndex == 1 && IconOf(i) is Bitmap icon)
                 e.Graphics.DrawImage(icon, new Rectangle(e.CellBounds.X + S(6), e.CellBounds.Y + (e.CellBounds.Height - S(16)) / 2, S(16), S(16)));
@@ -426,7 +460,7 @@ namespace DesertEagle
         static Task<T> OnStaThread<T>(Func<T> work)
         {
             var done = new TaskCompletionSource<T>();
-            var thread = new Thread(() => { try { done.SetResult(work()); } catch (Exception ex) { done.SetException(ex); } }) { IsBackground = true };
+            var thread = new Thread(() => { try { done.SetResult(work()); } catch (Exception ex) { done.SetException(ex); } }) { IsBackground = true, Priority = ThreadPriority.BelowNormal };
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
             return done.Task;
@@ -437,6 +471,7 @@ namespace DesertEagle
             busy = on;
             refresh.Enabled = grid.Enabled = !on;
             UseWaitCursor = on;
+            grid.Invalidate();
         }
 
         // ------------------------------------------------- filtres
@@ -470,13 +505,7 @@ namespace DesertEagle
         void Apply()
         {
             // « L'essentiel » et « Tout » ne sont que des réglages : un filtre changé à la main les éteint.
-            bool preset = filter.Save() == StartupFilter.For(filter.Scope).Save();
-            foreach (var v in views)
-            {
-                v.Value.Checked = v.Key == filter.Scope && (preset || filter.Scope == StartupFilter.View.New || filter.Scope == StartupFilter.View.Off);
-                v.Value.ForeColor = v.Value.Checked ? Color.White : Color.Black;
-                v.Value.BackColor = v.Value.Checked ? Accent : Color.White;
-            }
+            ColorViews();
             if (scan == null || filling) return;
 
             string selected = Current?.Id, text = search.Text.Trim();
@@ -497,6 +526,20 @@ namespace DesertEagle
             ShowCount();
         }
 
+        void ColorViews()
+        {
+            if (filter == null) return;
+            bool preset = filter.Save() == StartupFilter.For(filter.Scope).Save();
+            foreach (var v in views)
+            {
+                RadioButton b = v.Value;
+                b.Checked = v.Key == filter.Scope && (preset || filter.Scope == StartupFilter.View.New || filter.Scope == StartupFilter.View.Off);
+                b.ForeColor = b.Checked ? Theme.OnAccent : Theme.Text;
+                b.BackColor = b.FlatAppearance.CheckedBackColor = b.Checked ? Theme.Accent : Theme.Surface;
+                b.FlatAppearance.MouseOverBackColor = b.Checked ? Theme.Accent : Theme.Hover;
+            }
+        }
+
         void ShowCount() => count.Text = L.T("startup.count", shown.Count, scan.Items.Count);
 
         static bool Matches(StartupItem i, string text)
@@ -512,9 +555,10 @@ namespace DesertEagle
         {
             StartupItem i = Current;
             openFolder.Enabled = i?.FilePath != null && !i.FileMissing && Path.IsPathRooted(i.FilePath);
-            details.ForeColor = Muted;
+            details.ForeColor = Theme.Muted;
             details.Text = i == null ? "" : i.Name + (i.Description.Length > 0 && i.Description != i.Name ? " – " + i.Description : "") + (i.LockReason != null ? " – " + i.LockReason : "") + "\n"
                 + L.T("startup.command") + " " + i.Command + "\n" + L.T("startup.location") + " " + i.Location;
+            tips.SetToolTip(details, details.Text);
         }
 
         void OpenFolder()
@@ -533,7 +577,7 @@ namespace DesertEagle
             StartupItem i = shown[row];
             if (i.Sensitivity == Sensitivity.Locked) { Say(L.T("startup.locked", i.Name, i.LockReason)); return; }
             if (i.Enabled && i.Sensitivity == Sensitivity.Sensitive &&
-                MessageBox.Show(this, L.T("startup.sensitiveAsk", i.Name), L.T("startup.sensitiveTitle"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                !AskForm.Ask(this, L.T("startup.sensitiveTitle"), L.T("startup.sensitiveAsk", i.Name), scale))
                 return;
 
             SetBusy(true);
@@ -555,8 +599,9 @@ namespace DesertEagle
 
         void Say(string text, bool warning = true)
         {
-            details.ForeColor = warning ? Warning : Accent;
+            details.ForeColor = warning ? Theme.Warning : Theme.Accent;
             details.Text = text;
+            tips.SetToolTip(details, text);
         }
 
         /// <summary>Coupe ou remet un élément, et retient de quoi revenir en arrière avant d'y toucher.</summary>
@@ -616,7 +661,8 @@ namespace DesertEagle
         {
             if (disposing)
             {
-                parentTimer.Dispose();
+                SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+                parentProcess?.Dispose();
                 tips.Dispose();
                 foreach (Bitmap b in icons.Values) b?.Dispose();
             }
@@ -644,16 +690,21 @@ namespace DesertEagle
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) { return false; } // refusé par l'utilisateur
         }
 
+        static volatile bool opening;
+
         /// <summary>Depuis l'icône : ramène la fenêtre déjà ouverte, sinon l'ouvre (liste partielle en cas de refus).</summary>
         public static void OpenFromTray()
         {
-            if (BringToFront()) return;
+            if (opening || BringToFront()) return; // un double-clic ne demande pas deux fois les droits
+            opening = true;
             int me;
             using (Process p = Process.GetCurrentProcess()) me = p.Id;
             var thread = new Thread(() =>
             {
                 try { if (!Start(me, true)) Start(me, false); }
                 catch (Exception ex) { Log.Write(L.T("log.error", ex.Message)); }
+                Thread.Sleep(1500); // le temps que la fenêtre apparaisse
+                opening = false;
             }) { IsBackground = true };
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();
