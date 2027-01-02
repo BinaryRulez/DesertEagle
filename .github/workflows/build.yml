@@ -104,6 +104,7 @@ jobs:
           Write-Host "$($list.Count) items in $([int]$time.TotalMilliseconds) ms"
           foreach ($kind in 'Program', 'Store', 'Task', 'Service') { if (-not ($list | Where-Object Kind -eq $kind)) { throw "No item of type $kind" } }
           if (($list | Group-Object Id | Where-Object Count -gt 1)) { throw 'The same id twice' }
+          if (-not ($list | Where-Object { $_.Id -like 'activesetup:*' -and $_.Sensitivity -eq 'Locked' })) { throw 'No Active Setup item' }
           if (($list | Where-Object Id -eq 'svc:RpcSs').Sensitivity -ne 'Locked') { throw 'RpcSs is not locked' }
           if (($list | Where-Object Id -eq 'svc:DETestService').Missing -ne 'True') { throw 'Missing file not seen' }
 
@@ -134,6 +135,8 @@ jobs:
           Set-Content "$env:APPDATA\DesertEagle\settings.ini" 'Language=fr'
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           New-Item -ItemType Directory shots | Out-Null
+          # Turned off by another tool: to be adopted
+          Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run' 'DE test run' ([byte[]](3,0,0,0,1,1,1,1,1,1,1,1)) -Type Binary
           foreach ($view in 'essentiel', 'tout') {
             if ($view -eq 'tout') { Set-Content "$env:APPDATA\DesertEagle\startup.ini" "option`tfilter`t3,0,0,0,0,1,1,1,1,1,1,1" }
             $p = Start-Process out/DesertEagle.exe --startup -PassThru
@@ -146,6 +149,7 @@ jobs:
             $p.CloseMainWindow() | Out-Null
             if (-not $p.WaitForExit(5000)) { $p.Kill(); throw 'The window did not close' }
             if (-not (Select-String -Path "$env:APPDATA\DesertEagle\startup.ini" -Pattern '^known' -Quiet)) { throw 'The visit was not remembered' }
+            if (-not (Select-String -Path "$env:APPDATA\DesertEagle\startup.ini" -Pattern '^cut\trun:user:DE test run' -Quiet)) { throw 'An item turned off elsewhere is not watched' }
           }
 
       - uses: actions/upload-artifact@v7

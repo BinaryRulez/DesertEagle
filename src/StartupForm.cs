@@ -502,7 +502,7 @@ namespace DesertEagle
         static bool Matches(StartupItem i, string text)
         {
             CompareInfo compare = CultureInfo.CurrentCulture.CompareInfo;
-            return new[] { i.Name, i.Publisher, i.Command, i.Id, i.FilePath ?? "" }
+            return new[] { i.Name, i.Description, i.Publisher, i.Command, i.Id, i.FilePath ?? "" }
                 .Any(t => compare.IndexOf(t, text, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
         }
 
@@ -513,7 +513,7 @@ namespace DesertEagle
             StartupItem i = Current;
             openFolder.Enabled = i?.FilePath != null && !i.FileMissing && Path.IsPathRooted(i.FilePath);
             details.ForeColor = Muted;
-            details.Text = i == null ? "" : i.Name + (i.LockReason != null ? " – " + i.LockReason : "") + "\n"
+            details.Text = i == null ? "" : i.Name + (i.Description.Length > 0 && i.Description != i.Name ? " – " + i.Description : "") + (i.LockReason != null ? " – " + i.LockReason : "") + "\n"
                 + L.T("startup.command") + " " + i.Command + "\n" + L.T("startup.location") + " " + i.Location;
         }
 
@@ -599,6 +599,9 @@ namespace DesertEagle
             {
                 memory.Known[i.Id] = i.Enabled;
                 if (i.Enabled) memory.Cuts.Remove(i.Id); // réactivé, et laissé ainsi en connaissance de cause
+                // Coupé ailleurs (Gestionnaire des tâches, autre outil) : surveillé comme le reste
+                else if (i.CutByUser && i.Sensitivity == Sensitivity.Normal && !memory.Cuts.ContainsKey(i.Id))
+                    memory.Cuts[i.Id] = new StartupMemory.Cut { ServiceStart = i.ServiceStart, Name = i.Name };
             }
             SaveMemory();
         }
