@@ -475,6 +475,7 @@ namespace DesertEagle
             {
                 v.Value.Checked = v.Key == filter.Scope && (preset || filter.Scope == StartupFilter.View.New || filter.Scope == StartupFilter.View.Off);
                 v.Value.ForeColor = v.Value.Checked ? Color.White : Color.Black;
+                v.Value.BackColor = v.Value.Checked ? Accent : Color.White;
             }
             if (scan == null || filling) return;
 
