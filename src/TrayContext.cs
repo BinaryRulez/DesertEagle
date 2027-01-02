@@ -5,9 +5,11 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using BinaryRulez;
+using Timer = System.Windows.Forms.Timer;
 
 namespace DesertEagle
 {
@@ -23,6 +25,7 @@ namespace DesertEagle
         readonly Dictionary<ToolStripMenuItem, Rule> ruleItems = new Dictionary<ToolStripMenuItem, Rule>();
         readonly Timer scanTimer = new Timer { Interval = ScanIntervalMs };
         readonly Timer updateTimer = new Timer();
+        readonly Timer startupTimer = new Timer { Interval = 120_000 }; // une seule fois, quand la session est installée
         ToolStripMenuItem autoUpdateItem;
         DateTime signInWindowEnd;
         bool keepMenuOpen;
@@ -76,6 +79,9 @@ namespace DesertEagle
                 updateTimer.Start();
             }
 
+            startupTimer.Tick += (s, e) => { startupTimer.Stop(); CheckStartup(); };
+            startupTimer.Start();
+
             Log.Write(L.T("log.started", AppInfo.VersionText));
             if (justInstalled)
                 updates.Notify(AppInfo.Name, L.T("balloon.installed", AppInfo.VersionText));
@@ -86,6 +92,11 @@ namespace DesertEagle
         void BuildMenu()
         {
             menu.Items.Add(new ToolStripMenuItem($"{AppInfo.Name} {AppInfo.VersionText}") { Enabled = false });
+            menu.Items.Add(new ToolStripSeparator());
+
+            var startup = new ToolStripMenuItem(L.T("menu.startup"));
+            startup.Click += (s, e) => StartupWindow.OpenFromTray();
+            menu.Items.Add(startup);
             menu.Items.Add(new ToolStripSeparator());
 
             foreach (Rule rule in Rules.All)
@@ -229,6 +240,25 @@ namespace DesertEagle
             Scanner.Run(active);
         }
 
+        /// <summary>Prévient si un élément coupé dans « Démarrage de Windows » s'est réactivé tout seul.</summary>
+        void CheckStartup()
+        {
+            SynchronizationContext ui = SynchronizationContext.Current;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    List<string> back = StartupMemory.CheckCuts();
+                    if (back.Count == 0) return;
+                    string names = string.Join(", ", back.Take(3)) + (back.Count > 3 ? "…" : "");
+                    ui.Post(_ => updates.Notify(L.T("balloon.cameBack"), L.T("balloon.cameBackText", names), ToolTipIcon.Info, StartupWindow.OpenFromTray), null);
+                }
+                catch (Exception ex) { Log.Write(L.T("log.error", ex.Message)); }
+            }) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+        }
+
         // ------------------------------------------------------------ mises à jour
 
         static AppUpdate FindUpdate()
@@ -265,6 +295,7 @@ namespace DesertEagle
         {
             scanTimer.Stop();
             updateTimer.Stop();
+            startupTimer.Stop();
             SystemEvents.SessionSwitch -= OnSessionSwitch;
             tray.Visible = false;
         }
@@ -278,6 +309,7 @@ namespace DesertEagle
                 menu.Dispose();
                 scanTimer.Dispose();
                 updateTimer.Dispose();
+                startupTimer.Dispose();
             }
             base.Dispose(disposing);
         }

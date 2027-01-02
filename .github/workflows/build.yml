@@ -75,6 +75,85 @@ jobs:
           if ((Test-Path $dir) -or (Test-Path $entry)) { throw 'Something is left behind' }
           Write-Host 'Install cycle OK'
 
+      - name: List, turn off and turn on what starts with Windows
+        shell: pwsh
+        run: |
+          function Invoke-App($Arguments) {
+            $p = Start-Process out/DesertEagle.exe -ArgumentList $Arguments -PassThru
+            if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "$Arguments did not finish" }
+            if ($p.ExitCode -ne 0) { Get-Content "$env:APPDATA\DesertEagle\log.txt" -Tail 20; throw "$Arguments failed with exit code $($p.ExitCode)" }
+          }
+          function Get-List { Invoke-App "--startup-list $env:TEMP\list.tsv"; Import-Csv "$env:TEMP\list.tsv" -Delimiter "`t" }
+
+          # One item of each type, the last one being a Store app that only exists on paper
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          Set-ItemProperty $run 'DE test run' 'C:\Windows\System32\notepad.exe /a'
+          Set-Content "$([Environment]::GetFolderPath('Startup'))\detest.cmd" 'exit'
+          New-Service DETestService 'C:\No such folder\missing app.exe -x' -StartupType Automatic | Out-Null
+          Register-ScheduledTask 'DE test task' -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Action (New-ScheduledTaskAction 'notepad.exe') | Out-Null
+          $app = New-Item -ItemType Directory "$env:TEMP\DETestApp"
+          $model = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel'
+          Set-Content "$app\AppxManifest.xml" '<Package xmlns="p" xmlns:d="d"><Identity Name="DETest" Publisher="CN=Somebody"/><Properties><PublisherDisplayName>Somebody</PublisherDisplayName></Properties><Applications><Application Executable="a.exe"><Extensions><d:Extension Category="windows.startupTask"><d:StartupTask TaskId="Start" Enabled="true"/></d:Extension></Extensions></Application></Applications></Package>'
+          $k = New-Item "$model\Repository\Packages\DETest_1.0.0.0_x64__abc" -Force
+          Set-ItemProperty $k.PSPath PackageRootFolder $app.FullName
+          Set-ItemProperty $k.PSPath DisplayName 'DE test app'
+          $state = "$model\SystemAppData\DETest_abc\Start"
+
+          $time = Measure-Command { $list = Get-List }
+          $list | Group-Object Kind, Sensitivity -NoElement | Format-Table -AutoSize | Out-String | Write-Host
+          Write-Host "$($list.Count) items in $([int]$time.TotalMilliseconds) ms"
+          foreach ($kind in 'Program', 'Store', 'Task', 'Service') { if (-not ($list | Where-Object Kind -eq $kind)) { throw "No item of type $kind" } }
+          if (($list | Group-Object Id | Where-Object Count -gt 1)) { throw 'The same id twice' }
+          if (($list | Where-Object Id -eq 'svc:RpcSs').Sensitivity -ne 'Locked') { throw 'RpcSs is not locked' }
+          if (($list | Where-Object Id -eq 'svc:DETestService').Missing -ne 'True') { throw 'Missing file not seen' }
+
+          $ids = 'run:user:DE test run', 'folder:user:detest.cmd', 'task:\DE test task', 'svc:DETestService', 'store:DETest_abc!Start'
+          foreach ($id in $ids) {
+            if (($list | Where-Object Id -eq $id).Enabled -ne 'True') { throw "$id is not listed as on" }
+            Invoke-App "--startup-off `"$id`""
+          }
+          $list = Get-List
+          foreach ($id in $ids) { if (($list | Where-Object Id -eq $id).Enabled -ne 'False') { throw "$id is still on" } }
+          # What Windows itself says
+          if ((Get-Service DETestService).StartType -ne 'Disabled') { throw 'Service not disabled' }
+          if ((Get-ScheduledTask 'DE test task').State -ne 'Disabled') { throw 'Task not disabled' }
+          if ((Get-ItemProperty $state).State -ne 1) { throw 'Store app not disabled' }
+          foreach ($id in $ids) { Invoke-App "--startup-on `"$id`"" }
+          $list = Get-List
+          foreach ($id in $ids) { if (($list | Where-Object Id -eq $id).Enabled -ne 'True') { throw "$id is still off" } }
+          if ((Get-Service DETestService).StartType -ne 'Automatic') { throw 'Service not back to automatic' }
+          if ((Get-ScheduledTask 'DE test task').State -ne 'Ready') { throw 'Task not back' }
+          $p = Start-Process out/DesertEagle.exe '--startup-off svc:RpcSs' -PassThru -Wait
+          if ($p.ExitCode -eq 0 -or (Get-Service RpcSs).StartType -ne 'Automatic') { throw 'A locked service was changed' }
+
+      - name: Open the window
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory "$env:APPDATA\DesertEagle" -Force | Out-Null
+          Set-Content "$env:APPDATA\DesertEagle\settings.ini" 'Language=fr'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory shots | Out-Null
+          foreach ($view in 'essentiel', 'tout') {
+            if ($view -eq 'tout') { Set-Content "$env:APPDATA\DesertEagle\startup.ini" "option`tfilter`t3,0,0,0,0,1,1,1,1,1,1,1" }
+            $p = Start-Process out/DesertEagle.exe --startup -PassThru
+            Start-Sleep 6
+            if ($p.HasExited) { throw 'The window did not stay open' }
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $image = [System.Drawing.Bitmap]::new($b.Width, $b.Height)
+            [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+            $image.Save("$pwd/shots/$view.png")
+            $p.CloseMainWindow() | Out-Null
+            if (-not $p.WaitForExit(5000)) { $p.Kill(); throw 'The window did not close' }
+            if (-not (Select-String -Path "$env:APPDATA\DesertEagle\startup.ini" -Pattern '^known' -Quiet)) { throw 'The visit was not remembered' }
+          }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: ignore
+
       - name: Package
         shell: pwsh
         run: |
