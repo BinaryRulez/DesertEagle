@@ -30,7 +30,7 @@ irm https://raw.githubusercontent.com/BinaryRulez/DesertEagle/main/install.ps1 |
 
 ## Usage
 
-Right-click (or left-click) the tray icon:
+Left-click the tray icon to open **Windows startup**. Right-click it for the menu:
 
 | Menu entry | What it does |
 |---|---|
@@ -82,7 +82,7 @@ Any of these:
 
 ## How it works
 
-Every 1.5 seconds, DesertEagle scans the processes in your session. It closes those whose **Microsoft Store package** (or process name) matches an enabled rule. Rules are defined in [`src/Rules.cs`](src/Rules.cs). Matching apps by package avoids closing an unrelated program that happens to share a name, such as the GitHub Copilot command-line tool.
+DesertEagle examines each program of your session once, when it appears: as soon as a window comes to the front, and every 5 seconds for the rest (1.5 seconds just after you sign in). It closes those whose **Microsoft Store package** (or process name) matches an enabled rule. Rules are defined in [`src/Rules.cs`](src/Rules.cs). Matching apps by package avoids closing an unrelated program that happens to share a name, such as the GitHub Copilot command-line tool.
 
 The executable installs itself: when run from anywhere other than `%LOCALAPPDATA%\DesertEagle`, it copies itself there, creates the Start menu shortcut and the "Installed apps" entry, then starts the installed copy. Updates use the same mechanism: the new version is downloaded from the GitHub release and launched.
 
@@ -100,7 +100,8 @@ dotnet build src/DesertEagle.csproj -c Release -o out
 | File | Purpose |
 |---|---|
 | `src/Rules.cs` | **What gets closed.** Add new apps here. |
-| `src/Scanner.cs` | Process scan and termination |
+| `src/Scanner.cs` | Finds new processes and closes those a rule targets |
+| `src/Theme.cs` | Light and dark colors, and the controls Windows does not draw in dark |
 | `src/TrayContext.cs` | Tray icon, menu, timers |
 | `src/StartupScan.cs` | Lists what starts with Windows, and what is vital (locked) |
 | `src/StartupSwitch.cs` | Turns an item on or off, remembers what was turned off |

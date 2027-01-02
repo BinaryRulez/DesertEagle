@@ -17,7 +17,7 @@
 
     <!-- Version : la changer ici, avec sa section dans CHANGELOG.md, publie la nouvelle version à la fusion -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <Version>2.1.0</Version>
+    <Version>2.2.0</Version>
     <Product>DesertEagle</Product>
     <Description>Ferme automatiquement Copilot, l'application Xbox et la fenêtre de connexion Microsoft, et règle tout ce qui se lance avec Windows.</Description>
     <Copyright>DesertEagle contributors</Copyright>
