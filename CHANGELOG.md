@@ -4,7 +4,7 @@
 
 - What you had already turned off with Task Manager or another tool is now watched too: you are told if it comes back by itself.
 - The list now includes Active Setup, the one-time setup steps of Edge, Chrome and others.
-- The search also finds the description of a program, such as "Realtek HD Audio", and the bottom of the window shows it.
+- The search also finds the description of a program, such as "Realtek HD Audio", and the bottom of the window shows it. For Store apps, it is the name Task Manager shows.
 
 ## [2.0.0] - 2027-01-02
 

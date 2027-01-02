@@ -684,8 +684,8 @@ namespace DesertEagle
                 if (on != null || off != null)
                     StartupForm.Switch(scan.Items.First(i => string.Equals(i.Id, on ?? off, StringComparison.OrdinalIgnoreCase)), on != null, memory);
                 if (list != null)
-                    File.WriteAllLines(list, new[] { "Id\tName\tKind\tEnabled\tWithWindows\tSensitivity\tPublisher\tFile\tMissing\tWhen" }.Concat(scan.Items.Select(i =>
-                        string.Join("\t", new object[] { i.Id, i.Name, i.Kind, i.Enabled, i.WithWindows, i.Sensitivity, i.Publisher, i.FilePath, i.FileMissing, i.When }
+                    File.WriteAllLines(list, new[] { "Id\tName\tKind\tEnabled\tWithWindows\tSensitivity\tPublisher\tFile\tMissing\tWhen\tDescription" }.Concat(scan.Items.Select(i =>
+                        string.Join("\t", new object[] { i.Id, i.Name, i.Kind, i.Enabled, i.WithWindows, i.Sensitivity, i.Publisher, i.FilePath, i.FileMissing, i.When, i.Description }
                             .Select(v => Convert.ToString(v, CultureInfo.InvariantCulture).Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' '))))));
                 return scan.Errors.Count == 0 ? 0 : 1;
             }

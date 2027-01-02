@@ -241,6 +241,7 @@ namespace DesertEagle
                 var i = new StartupItem
                 {
                     Id = id, Name = tasks.Count > 1 ? name + " – " + taskId : name, Kind = StartupKind.Store, Publisher = publisher,
+                    Description = PackageText((string)task.Attribute("DisplayName"), package, parts[0]), // le nom affiché par le Gestionnaire des tâches
                     FilePath = exe.Length > 0 ? Path.Combine(root, exe) : null, Command = family + "!" + taskId, Location = root,
                     Enabled = state == StartupSwitch.StoreEnabled || state == StartupSwitch.StoreEnabledByPolicy,
                     When = L.T("startup.when.logon"), WithWindows = true, CutByUser = state == StartupSwitch.StoreDisabledByUser,
@@ -249,6 +250,20 @@ namespace DesertEagle
                 if (state == StartupSwitch.StoreDisabledByPolicy || state == StartupSwitch.StoreEnabledByPolicy) Lock(i, "startup.lock.policy");
                 Items.Add(i);
             }
+        }
+
+        /// <summary>Un texte du manifeste, écrit tel quel ou rangé dans les ressources du paquet.</summary>
+        static string PackageText(string text, string package, string identity)
+        {
+            const string prefix = "ms-resource:";
+            if (text == null || !text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return text ?? "";
+            string key = text.Substring(prefix.Length);
+            if (!key.StartsWith("//"))
+            {
+                key = key.TrimStart('/');
+                key = "//" + identity + "/" + (key.Contains("/") ? key : "Resources/" + key);
+            }
+            return Resource("@{" + package + "?" + prefix + key + "}") ?? "";
         }
 
         // ------------------------------------------------- tâches planifiées

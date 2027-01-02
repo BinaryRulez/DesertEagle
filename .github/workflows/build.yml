@@ -93,7 +93,7 @@ jobs:
           Register-ScheduledTask 'DE test task' -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Action (New-ScheduledTaskAction 'notepad.exe') | Out-Null
           $app = New-Item -ItemType Directory "$env:TEMP\DETestApp"
           $model = 'HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel'
-          Set-Content "$app\AppxManifest.xml" '<Package xmlns="p" xmlns:d="d"><Identity Name="DETest" Publisher="CN=Somebody"/><Properties><PublisherDisplayName>Somebody</PublisherDisplayName></Properties><Applications><Application Executable="a.exe"><Extensions><d:Extension Category="windows.startupTask"><d:StartupTask TaskId="Start" Enabled="true"/></d:Extension></Extensions></Application></Applications></Package>'
+          Set-Content "$app\AppxManifest.xml" '<Package xmlns="p" xmlns:d="d"><Identity Name="DETest" Publisher="CN=Somebody"/><Properties><PublisherDisplayName>Somebody</PublisherDisplayName></Properties><Applications><Application Executable="a.exe"><Extensions><d:Extension Category="windows.startupTask"><d:StartupTask TaskId="Start" Enabled="true" DisplayName="DE test launcher"/></d:Extension></Extensions></Application></Applications></Package>'
           $k = New-Item "$model\Repository\Packages\DETest_1.0.0.0_x64__abc" -Force
           Set-ItemProperty $k.PSPath PackageRootFolder $app.FullName
           Set-ItemProperty $k.PSPath DisplayName 'DE test app'
@@ -104,6 +104,8 @@ jobs:
           Write-Host "$($list.Count) items in $([int]$time.TotalMilliseconds) ms"
           foreach ($kind in 'Program', 'Store', 'Task', 'Service') { if (-not ($list | Where-Object Kind -eq $kind)) { throw "No item of type $kind" } }
           if (($list | Group-Object Id | Where-Object Count -gt 1)) { throw 'The same id twice' }
+          if (($list | Where-Object Id -eq 'store:DETest_abc!Start').Description -ne 'DE test launcher') { throw 'Wrong Store description' }
+          $list | Where-Object Kind -eq 'Store' | Format-List Id, Name, Description, Publisher | Out-String | Write-Host
           if (-not ($list | Where-Object { $_.Id -like 'activesetup:*' -and $_.Sensitivity -eq 'Locked' })) { throw 'No Active Setup item' }
           if (($list | Where-Object Id -eq 'svc:RpcSs').Sensitivity -ne 'Locked') { throw 'RpcSs is not locked' }
           if (($list | Where-Object Id -eq 'svc:DETestService').Missing -ne 'True') { throw 'Missing file not seen' }
