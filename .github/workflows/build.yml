@@ -123,7 +123,8 @@ jobs:
           foreach ($id in $ids) { if (($list | Where-Object Id -eq $id).Enabled -ne 'True') { throw "$id is still off" } }
           if ((Get-Service DETestService).StartType -ne 'Automatic') { throw 'Service not back to automatic' }
           if ((Get-ScheduledTask 'DE test task').State -ne 'Ready') { throw 'Task not back' }
-          $p = Start-Process out/DesertEagle.exe '--startup-off svc:RpcSs' -PassThru -Wait
+          $p = Start-Process out/DesertEagle.exe '--startup-off svc:RpcSs' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'The refusal did not finish' }
           if ($p.ExitCode -eq 0 -or (Get-Service RpcSs).StartType -ne 'Automatic') { throw 'A locked service was changed' }
 
       - name: Open the window

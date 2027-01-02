@@ -20,7 +20,7 @@ namespace DesertEagle
         static int Main(string[] args)
         {
             Func<string, bool> Has = flag => args.Any(a => string.Equals(a, flag, StringComparison.OrdinalIgnoreCase));
-            bool silent = Has("--silent");
+            bool silent = Has("--silent") || args.Any(a => a.StartsWith("--startup-", StringComparison.OrdinalIgnoreCase));
 
             L.Apply(Settings.Load().Language);
 
