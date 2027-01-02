@@ -600,7 +600,7 @@ namespace DesertEagle
                 memory.Known[i.Id] = i.Enabled;
                 if (i.Enabled) memory.Cuts.Remove(i.Id); // réactivé, et laissé ainsi en connaissance de cause
                 // Coupé ailleurs (Gestionnaire des tâches, autre outil) : surveillé comme le reste
-                else if (i.CutByUser && i.Sensitivity == Sensitivity.Normal && !memory.Cuts.ContainsKey(i.Id))
+                else if (i.CutByUser && (i.Sensitivity == Sensitivity.Normal || i.Kind == StartupKind.Program) && !memory.Cuts.ContainsKey(i.Id))
                     memory.Cuts[i.Id] = new StartupMemory.Cut { ServiceStart = i.ServiceStart, Name = i.Name };
             }
             SaveMemory();
